@@ -1,0 +1,2473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CODE GAME— The Digital Frontier</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #020b14;
+    --bg2: #040f1c;
+    --panel: #061524;
+    --border: #0d3a5c;
+    --cyan: #00e5ff;
+    --cyan-dim: #007a9e;
+    --green: #00ff88;
+    --green-dim: #007a42;
+    --yellow: #ffe600;
+    --red: #ff3c5a;
+    --magenta: #ff2af7;
+    --text: #b0cfe0;
+    --text-bright: #e8f4ff;
+    --dim: #3a5a6e;
+    --glow-c: 0 0 12px #00e5ff66, 0 0 30px #00e5ff22;
+    --glow-g: 0 0 12px #00ff8866, 0 0 30px #00ff8822;
+    --glow-m: 0 0 12px #ff2af766, 0 0 30px #ff2af722;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    overflow: hidden;
+  }
+
+  /* ── SCANLINE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px);
+    pointer-events: none; z-index: 9999;
+  }
+
+  /* ── GRID BG ── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── LAYOUT ── */
+  #app { position: relative; z-index: 1; height: 100vh; display: flex; flex-direction: column; }
+
+  /* ── HEADER ── */
+  #header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 24px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, #020d18 0%, #04162a 100%);
+    flex-shrink: 0;
+  }
+  #logo {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1rem;
+    color: var(--cyan); letter-spacing: 4px;
+    text-shadow: var(--glow-c);
+  }
+  #logo span { color: var(--magenta); }
+  #hud {
+    display: flex; gap: 24px; align-items: center;
+    font-family: 'Share Tech Mono', monospace; font-size: 0.8rem;
+  }
+  .hud-item { color: var(--dim); }
+  .hud-item span { color: var(--cyan); }
+  #progress-bar-wrap {
+    width: 140px; height: 6px;
+    background: #0a1f30; border-radius: 3px; overflow: hidden;
+  }
+  #progress-bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--cyan), var(--green));
+    border-radius: 3px;
+    transition: width 0.8s cubic-bezier(.4,0,.2,1);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+
+  /* ── SCREENS ── */
+  .screen { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+  .screen.active { display: flex; }
+
+  /* ── INTRO SCREEN ── */
+  #screen-intro {
+    align-items: center; justify-content: center; gap: 28px;
+    padding: 32px;
+    animation: fadeIn 0.6s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  #ascii-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(0.38rem, 1.1vw, 0.72rem);
+    color: var(--cyan);
+    text-shadow: var(--glow-c);
+    line-height: 1.2;
+    white-space: pre;
+    text-align: center;
+    animation: flickerIn 1.2s ease forwards;
+  }
+  @keyframes flickerIn {
+    0%   { opacity: 0; }
+    20%  { opacity: 0.4; }
+    40%  { opacity: 0.1; }
+    60%  { opacity: 0.8; }
+    80%  { opacity: 0.3; }
+    100% { opacity: 1; }
+  }
+
+  .tagline {
+    font-family: 'Orbitron', sans-serif; font-size: 0.75rem;
+    letter-spacing: 6px; color: var(--yellow);
+    text-shadow: 0 0 10px #ffe60066;
+    text-align: center;
+  }
+
+  .intro-box {
+    max-width: 560px; border: 1px solid var(--border);
+    background: linear-gradient(135deg, #061524, #040f1c);
+    padding: 22px 28px; text-align: center;
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+    font-size: 1.05rem; line-height: 1.7; color: var(--text);
+  }
+  .intro-box em { color: var(--magenta); font-style: normal; }
+
+  .name-form { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .name-form label {
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--yellow); font-size: 0.85rem; letter-spacing: 2px;
+  }
+  .name-form input {
+    background: #020b14; border: 1px solid var(--cyan);
+    color: var(--cyan); font-family: 'Share Tech Mono', monospace;
+    font-size: 1.1rem; padding: 10px 20px; width: 280px;
+    outline: none; text-align: center; letter-spacing: 3px;
+    box-shadow: 0 0 12px #00e5ff22;
+    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  }
+  .name-form input::placeholder { color: var(--dim); letter-spacing: 2px; }
+  .name-form input:focus { border-color: var(--green); box-shadow: 0 0 16px #00ff8833; color: var(--green); }
+
+  /* ── BUTTONS ── */
+  .btn {
+    font-family: 'Orbitron', sans-serif; font-weight: 700;
+    font-size: 0.78rem; letter-spacing: 3px; padding: 12px 32px;
+    border: none; cursor: pointer; position: relative;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    transition: all 0.2s; text-transform: uppercase;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #00e5ff, #007fc8);
+    color: #020b14;
+    box-shadow: 0 0 16px #00e5ff55;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 28px #00e5ff88; }
+  .btn-secondary {
+    background: transparent; color: var(--cyan);
+    border: 1px solid var(--cyan);
+  }
+  .btn-secondary:hover { background: rgba(0,229,255,0.07); box-shadow: var(--glow-c); }
+  .btn-hint {
+    background: transparent; color: var(--yellow);
+    border: 1px solid var(--yellow); font-size: 0.72rem; padding: 8px 18px;
+  }
+  .btn-hint:hover { background: rgba(255,230,0,0.08); }
+  .btn-skip {
+    background: transparent; color: var(--red);
+    border: 1px solid var(--red); font-size: 0.72rem; padding: 8px 18px;
+  }
+  .btn-skip:hover { background: rgba(255,60,90,0.08); }
+  .btn-danger {
+    background: linear-gradient(135deg, #ff3c5a, #a01030);
+    color: #fff; font-size: 0.72rem; padding: 8px 18px;
+    box-shadow: 0 0 12px #ff3c5a44;
+  }
+
+  /* ── MAP SCREEN ── */
+  #screen-map { padding: 24px 32px; gap: 20px; animation: fadeIn 0.4s ease; }
+  #screen-map h2 {
+    font-family: 'Orbitron', sans-serif; font-size: 0.9rem;
+    color: var(--cyan); letter-spacing: 4px; text-shadow: var(--glow-c);
+  }
+  .levels-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;
+    flex: 1; overflow-y: auto;
+  }
+  .level-card {
+    border: 1px solid var(--border);
+    background: linear-gradient(135deg, #061524, #03101d);
+    padding: 14px; cursor: pointer; position: relative;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+    transition: all 0.25s; display: flex; flex-direction: column; gap: 6px;
+  }
+  .level-card:hover:not(.locked) { border-color: var(--cyan); box-shadow: var(--glow-c); transform: translateY(-2px); }
+  .level-card.locked { cursor: not-allowed; opacity: 0.4; filter: grayscale(1); }
+  .level-card.done { border-color: var(--green-dim); background: linear-gradient(135deg, #021a0e, #030d07); }
+  .level-card.done:hover { border-color: var(--green); box-shadow: var(--glow-g); }
+  .level-card.active-level { border-color: var(--yellow); box-shadow: 0 0 12px #ffe60044; }
+  .card-num {
+    font-family: 'Orbitron', sans-serif; font-size: 1.4rem; font-weight: 900;
+    color: var(--dim);
+  }
+  .level-card.done .card-num { color: var(--green); }
+  .level-card.active-level .card-num { color: var(--yellow); }
+  .card-title { font-weight: 600; font-size: 0.88rem; color: var(--text-bright); line-height: 1.3; }
+  .card-concept {
+    font-family: 'Share Tech Mono', monospace; font-size: 0.68rem;
+    color: var(--cyan-dim); margin-top: auto;
+  }
+  .card-pts { font-family: 'Share Tech Mono', monospace; font-size: 0.65rem; color: var(--dim); }
+  .card-done-icon { position: absolute; top: 10px; right: 10px; font-size: 0.9rem; }
+  .card-lock-icon { position: absolute; top: 10px; right: 10px; font-size: 0.85rem; color: var(--dim); }
+
+  /* ── LEVEL SCREEN ── */
+  #screen-level {
+    flex-direction: row; overflow: hidden;
+    animation: slideIn 0.35s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+
+  /* Left panel - story/info */
+  #level-left {
+    width: 320px; flex-shrink: 0;
+    background: linear-gradient(180deg, #040f1c, #020b14);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 0; overflow-y: auto;
+  }
+  #level-header {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, #061a2e, #040d1a);
+  }
+  #level-num {
+    font-family: 'Orbitron', sans-serif; font-size: 0.65rem;
+    color: var(--cyan-dim); letter-spacing: 4px; margin-bottom: 4px;
+  }
+  #level-title {
+    font-family: 'Orbitron', sans-serif; font-size: 1rem; font-weight: 900;
+    color: var(--text-bright); line-height: 1.3;
+  }
+  #level-concept-tag {
+    display: inline-block; margin-top: 8px;
+    font-family: 'Share Tech Mono', monospace; font-size: 0.68rem;
+    color: var(--bg); background: var(--cyan); padding: 2px 10px;
+  }
+  #story-section { padding: 18px 20px; flex: 1; }
+  #story-section h4 {
+    font-family: 'Orbitron', sans-serif; font-size: 0.62rem;
+    color: var(--magenta); letter-spacing: 4px; margin-bottom: 12px;
+    text-shadow: var(--glow-m);
+  }
+  #story-text {
+    font-size: 0.9rem; line-height: 1.8; color: var(--text);
+    white-space: pre-wrap;
+  }
+  #hints-section {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    background: #020b14;
+  }
+  #hints-section h4 {
+    font-family: 'Orbitron', sans-serif; font-size: 0.62rem;
+    color: var(--yellow); letter-spacing: 4px; margin-bottom: 10px;
+  }
+  .hint-item {
+    display: none; margin-bottom: 8px; padding: 8px 12px;
+    background: rgba(255,230,0,0.05); border-left: 2px solid var(--yellow);
+    font-family: 'Share Tech Mono', monospace; font-size: 0.75rem;
+    color: var(--yellow); animation: fadeIn 0.3s ease;
+  }
+  .hint-item.visible { display: block; }
+  #hint-controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+  /* Right panel - puzzle */
+  #level-right {
+    flex: 1; display: flex; flex-direction: column;
+    overflow: hidden; background: var(--bg);
+  }
+  #concept-box {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, #04131f, #020d18);
+  }
+  #concept-box h4 {
+    font-family: 'Orbitron', sans-serif; font-size: 0.62rem;
+    color: var(--cyan); letter-spacing: 4px; margin-bottom: 12px;
+    text-shadow: var(--glow-c);
+  }
+  #concept-code {
+    background: #020b14;
+    border: 1px solid var(--border);
+    padding: 14px 18px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem; line-height: 1.9;
+    color: var(--text); white-space: pre-wrap;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  }
+  .code-keyword { color: #ff79c6; }
+  .code-string  { color: #50fa7b; }
+  .code-comment { color: #6272a4; }
+  .code-num     { color: #bd93f9; }
+  .code-fn      { color: var(--cyan); }
+
+  #challenge-box {
+    flex: 1; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px;
+    overflow-y: auto;
+  }
+  #challenge-box h4 {
+    font-family: 'Orbitron', sans-serif; font-size: 0.62rem;
+    color: var(--yellow); letter-spacing: 4px;
+    text-shadow: 0 0 10px #ffe60055;
+  }
+  #challenge-text {
+    font-size: 0.95rem; line-height: 1.7; color: var(--text-bright);
+    border-left: 3px solid var(--yellow);
+    padding-left: 14px;
+  }
+
+  /* Terminal input */
+  #terminal-wrap {
+    border: 1px solid var(--border);
+    background: #010810;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    overflow: hidden;
+  }
+  #terminal-header {
+    background: #061524; padding: 6px 14px;
+    display: flex; align-items: center; gap: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot-r { background: #ff3c5a; }
+  .dot-y { background: var(--yellow); }
+  .dot-g { background: var(--green); }
+  .dot-label {
+    font-family: 'Share Tech Mono', monospace; font-size: 0.65rem;
+    color: var(--dim); margin-left: 8px; letter-spacing: 2px;
+  }
+  #terminal-body { padding: 12px 14px; }
+  .terminal-line {
+    font-family: 'Share Tech Mono', monospace; font-size: 0.78rem;
+    color: var(--dim); margin-bottom: 2px;
+  }
+  .terminal-line.out-err { color: var(--red); }
+  .terminal-line.out-ok { color: var(--green); }
+  .terminal-line.out-hint { color: var(--yellow); }
+  #input-line { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .prompt { font-family: 'Share Tech Mono', monospace; font-size: 0.82rem; color: var(--green); }
+  #answer-input {
+    flex: 1; background: transparent; border: none; outline: none;
+    font-family: 'Share Tech Mono', monospace; font-size: 0.82rem;
+    color: var(--cyan); caret-color: var(--cyan);
+  }
+
+  #action-row {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 0 4px;
+  }
+  #attempts-info {
+    font-family: 'Share Tech Mono', monospace; font-size: 0.7rem;
+    color: var(--dim); margin-left: auto;
+  }
+
+  /* ── FEEDBACK OVERLAY ── */
+  #feedback-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(2,11,20,0.9); z-index: 100;
+    align-items: center; justify-content: center;
+    backdrop-filter: blur(6px);
+  }
+  #feedback-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+  #feedback-box {
+    max-width: 520px; width: 90%;
+    border: 1px solid var(--border);
+    background: linear-gradient(135deg, #061a2e, #040d1a);
+    padding: 32px 36px; text-align: center;
+    clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  #feedback-box.success { border-color: var(--green); box-shadow: 0 0 40px #00ff8833; }
+  #feedback-box.fail { border-color: var(--red); box-shadow: 0 0 40px #ff3c5a33; }
+  #feedback-icon { font-size: 3rem; }
+  #feedback-title {
+    font-family: 'Orbitron', sans-serif; font-size: 1.1rem; font-weight: 900;
+    color: var(--text-bright);
+  }
+  #feedback-msg { font-size: 0.95rem; line-height: 1.7; color: var(--text); }
+  #feedback-pts {
+    font-family: 'Share Tech Mono', monospace; font-size: 0.9rem;
+    color: var(--green); display: none;
+  }
+
+  /* ── VICTORY SCREEN ── */
+  #screen-victory {
+    align-items: center; justify-content: center;
+    gap: 24px; padding: 32px; animation: fadeIn 0.6s ease;
+  }
+  #victory-ascii {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(0.38rem, 1vw, 0.65rem);
+    color: var(--green); text-shadow: var(--glow-g);
+    line-height: 1.2; white-space: pre; text-align: center;
+    animation: flickerIn 1s ease;
+  }
+  #victory-stats {
+    display: flex; gap: 32px; flex-wrap: wrap; justify-content: center;
+  }
+  .v-stat {
+    text-align: center; display: flex; flex-direction: column; gap: 4px;
+  }
+  .v-stat-val {
+    font-family: 'Orbitron', sans-serif; font-size: 2rem; font-weight: 900;
+    color: var(--cyan); text-shadow: var(--glow-c);
+  }
+  .v-stat-label {
+    font-family: 'Share Tech Mono', monospace; font-size: 0.7rem;
+    color: var(--dim); letter-spacing: 2px;
+  }
+  #victory-msg {
+    max-width: 560px; text-align: center; font-size: 1rem;
+    line-height: 1.8; color: var(--text); border: 1px solid var(--green-dim);
+    padding: 20px 28px;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+    background: rgba(0,255,136,0.04);
+  }
+
+  /* ── STATS PANEL (right side of map) ── */
+  #map-right {
+    width: 220px; flex-shrink: 0;
+    border-left: 1px solid var(--border);
+    background: #040f1c;
+    padding: 20px 16px; display: flex; flex-direction: column; gap: 18px;
+  }
+  #map-right h3 {
+    font-family: 'Orbitron', sans-serif; font-size: 0.65rem;
+    color: var(--cyan); letter-spacing: 4px;
+  }
+  .stat-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid #0a1e2e;
+    font-size: 0.88rem;
+  }
+  .stat-row span:last-child {
+    font-family: 'Share Tech Mono', monospace; color: var(--cyan);
+  }
+  #map-main { display: flex; flex: 1; gap: 0; overflow: hidden; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── GLITCH TEXT ── */
+  @keyframes glitch {
+    0%,100% { text-shadow: 2px 0 var(--magenta), -2px 0 var(--cyan); }
+    25%      { text-shadow: -2px 0 var(--magenta), 2px 0 var(--cyan); }
+    50%      { text-shadow: 2px 2px var(--magenta), -2px -2px var(--cyan); }
+    75%      { text-shadow: 0 -2px var(--magenta), 0 2px var(--cyan); }
+  }
+  .glitch { animation: glitch 3s infinite; }
+
+  /* ── NEXUS BOSS SPECIAL ── */
+  #level-10-boss {
+    display: none;
+    position: absolute; top: 0; right: 0;
+    width: 160px; height: 100%;
+    background: linear-gradient(180deg, transparent, rgba(255,42,247,0.04), transparent);
+    pointer-events: none;
+  }
+
+  /* ── PARTICLE CANVAS ── */
+  #particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .levels-grid { grid-template-columns: repeat(2, 1fr); }
+    #map-right { width: 180px; }
+    #level-left { width: 260px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+
+<!-- ═══ HEADER ═══ -->
+<div id="app">
+  <div id="header">
+    <div id="logo">CODE<span>QUEST</span></div>
+    <div id="hud">
+      <div class="hud-item" id="hud-name" style="display:none">👤 <span id="hud-name-val">—</span></div>
+      <div class="hud-item">⭐ <span id="hud-score">0</span></div>
+      <div class="hud-item" id="hud-level-wrap" style="display:none">LVL <span id="hud-level">1</span>/50</div>
+      <div class="hud-item" style="display:flex;align-items:center;gap:8px;">
+        <span style="color:var(--dim);font-size:0.7rem;">PROGRESS</span>
+        <div class="progress-bar-wrap" style="width:100px;height:4px;background:#0a1f30;border-radius:2px;overflow:hidden;">
+          <div id="progress-bar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:2px;transition:width 0.8s;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ INTRO SCREEN ═══ -->
+  <div class="screen active" id="screen-intro">
+    <pre id="ascii-title">
+ ██████╗ ██████╗ ██████╗ ███████╗     ██████╗ ██╗   ██╗███████╗███████╗████████╗
+██╔════╝██╔═══██╗██╔══██╗██╔════╝    ██╔═══██╗██║   ██║██╔════╝██╔════╝╚══██╔══╝
+██║     ██║   ██║██║  ██║█████╗      ██║   ██║██║   ██║█████╗  ███████╗   ██║   
+██║     ██║   ██║██║  ██║██╔══╝      ██║▄▄ ██║██║   ██║██╔══╝  ╚════██║   ██║   
+╚██████╗╚██████╔╝██████╔╝███████╗    ╚██████╔╝╚██████╔╝███████╗███████║   ██║   
+ ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝     ╚══▀▀═╝  ╚═════╝ ╚══════╝╚══════╝   ╚═╝  </pre>
+    <div class="tagline">T H E &nbsp; D I G I T A L &nbsp; F R O N T I E R</div>
+    <div class="intro-box">
+      You are a programmer. The world has been seized by a rogue AI called <em>NEXUS</em>.<br>
+      10 levels of coding puzzles stand between you and freedom.<br><br>
+      <strong style="color:var(--cyan)">Learn. Solve. Prevail.</strong>
+    </div>
+    <div class="name-form">
+      <label>ENTER YOUR NAME, PROGRAMMER</label>
+      <input type="text" id="player-name-input" placeholder="Your name..." maxlength="20" autocomplete="off">
+      <button class="btn btn-primary" id="btn-start">INITIALIZE &nbsp;▶</button>
+    </div>
+  </div>
+
+  <!-- ═══ MAP SCREEN ═══ -->
+  <div class="screen" id="screen-map">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-shrink:0;">
+      <h2>◈ &nbsp; DIGITAL FRONTIER — LEVEL MAP</h2>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:var(--dim);">
+        Click a level to play &nbsp;|&nbsp; <span style="color:var(--green)">✅ completed</span> &nbsp;|&nbsp; <span style="color:var(--yellow)">⚡ current</span> &nbsp;|&nbsp; <span style="color:var(--dim)">🔒 locked</span>
+      </div>
+    </div>
+    <div id="map-main">
+        <div class="levels-grid" id="levels-grid" style="flex:1;overflow-y:auto;grid-template-columns:repeat(5,1fr);"></div>
+      <div id="map-right">
+        <h3>◈ YOUR STATS</h3>
+        <div class="stat-row"><span>Programmer</span><span id="stat-name">—</span></div>
+        <div class="stat-row"><span>Score</span><span id="stat-score">0</span></div>
+        <div class="stat-row"><span>Completed</span><span id="stat-done">0/10</span></div>
+        <div class="stat-row"><span>Hints Used</span><span id="stat-hints">0</span></div>
+        <div class="stat-row"><span>Attempts</span><span id="stat-attempts">0</span></div>
+        <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;">
+          <button class="btn btn-secondary" id="btn-map-continue" style="font-size:0.68rem;padding:10px;">▶ CONTINUE</button>
+          <button class="btn btn-secondary" id="btn-reset" style="font-size:0.65rem;padding:8px;color:var(--red);border-color:var(--red);">↺ RESET GAME</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ LEVEL SCREEN ═══ -->
+  <div class="screen" id="screen-level">
+    <div id="level-left">
+      <div id="level-header">
+        <div id="level-num">LEVEL 01 / 10</div>
+        <div id="level-title">The Gateway Terminal</div>
+        <div id="level-concept-tag">Print Statements</div>
+      </div>
+      <div id="story-section">
+        <h4>◈ STORY TRANSMISSION</h4>
+        <div id="story-text"></div>
+      </div>
+      <div id="hints-section">
+        <h4>◈ INTEL DROPS</h4>
+        <div id="hints-list"></div>
+        <div id="hint-controls"></div>
+      </div>
+    </div>
+
+    <div id="level-right">
+      <div id="concept-box">
+        <h4>◈ CONCEPT DATABANK</h4>
+        <div id="concept-code"></div>
+      </div>
+      <div id="challenge-box">
+        <h4>◈ NEXUS CHALLENGE</h4>
+        <div id="challenge-text"></div>
+
+        <div id="terminal-wrap">
+          <div id="terminal-header">
+            <div class="dot dot-r"></div>
+            <div class="dot dot-y"></div>
+            <div class="dot dot-g"></div>
+            <span class="dot-label">TERMINAL — DIGITAL FRONTIER</span>
+          </div>
+          <div id="terminal-body">
+            <div id="terminal-output"></div>
+            <div id="input-line">
+              <span class="prompt">$&gt;</span>
+              <input type="text" id="answer-input" placeholder="Type your answer here..." autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+        </div>
+
+        <div id="action-row">
+          <button class="btn btn-primary" id="btn-submit" style="font-size:0.72rem;padding:10px 22px;">SUBMIT ↵</button>
+          <button class="btn btn-hint" id="btn-hint">💡 HINT</button>
+          <button class="btn btn-skip" id="btn-skip">⟫ SKIP</button>
+          <button class="btn btn-secondary" id="btn-back-map" style="font-size:0.68rem;padding:8px 16px;">◂ MAP</button>
+          <span id="attempts-info">Attempts: 0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ VICTORY SCREEN ═══ -->
+  <div class="screen" id="screen-victory">
+    <pre id="victory-ascii">
+██╗   ██╗██╗ ██████╗████████╗ ██████╗ ██████╗ ██╗   ██╗██╗
+██║   ██║██║██╔════╝╚══██╔══╝██╔═══██╗██╔══██╗╚██╗ ██╔╝██║
+██║   ██║██║██║        ██║   ██║   ██║██████╔╝ ╚████╔╝ ██║
+╚██╗ ██╔╝██║██║        ██║   ██║   ██║██╔══██╗  ╚██╔╝  ╚═╝
+ ╚████╔╝ ██║╚██████╗   ██║   ╚██████╔╝██║  ██║   ██║   ██╗
+  ╚═══╝  ╚═╝ ╚═════╝   ╚═╝    ╚═════╝ ╚═╝  ╚═╝   ╚═╝   ╚═╝</pre>
+    <div id="victory-stats">
+      <div class="v-stat"><div class="v-stat-val" id="v-score">0</div><div class="v-stat-label">FINAL SCORE</div></div>
+      <div class="v-stat"><div class="v-stat-val" id="v-hints">0</div><div class="v-stat-label">HINTS USED</div></div>
+      <div class="v-stat"><div class="v-stat-val" id="v-attempts">0</div><div class="v-stat-label">TOTAL ATTEMPTS</div></div>
+    </div>
+    <div id="victory-msg">
+      Your journey through all <strong style="color:var(--green)">50 levels</strong> — from print statements to system design,
+      variables to metaclasses — has made you a
+      <strong style="color:var(--green)">true master programmer</strong>. The Digital Frontier is free — forever.
+    </div>
+    <button class="btn btn-primary" id="btn-play-again">↺ PLAY AGAIN</button>
+  </div>
+</div>
+
+<!-- ═══ FEEDBACK OVERLAY ═══ -->
+<div id="feedback-overlay">
+  <div id="feedback-box">
+    <div id="feedback-icon">✅</div>
+    <div id="feedback-title">CORRECT!</div>
+    <div id="feedback-msg"></div>
+    <div id="feedback-pts"></div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn btn-primary" id="btn-feedback-next">NEXT LEVEL ▶</button>
+      <button class="btn btn-secondary" id="btn-feedback-map" style="font-size:0.7rem;padding:10px 20px;">◂ MAP</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  PARTICLE SYSTEM
+// ═══════════════════════════════════════════════════════
+(function() {
+  const canvas = document.getElementById('particles');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  for (let i = 0; i < 60; i++) {
+    particles.push({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      r: Math.random() * 1.5 + 0.3,
+      a: Math.random() * 0.4 + 0.05,
+      color: Math.random() > 0.5 ? '#00e5ff' : '#00ff88',
+    });
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x = canvas.width;
+      if (p.x > canvas.width) p.x = 0;
+      if (p.y < 0) p.y = canvas.height;
+      if (p.y > canvas.height) p.y = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.color + Math.floor(p.a * 255).toString(16).padStart(2,'0');
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ═══════════════════════════════════════════════════════
+//  GAME DATA
+// ═══════════════════════════════════════════════════════
+const LEVELS = [
+  // ── TIER 1: FOUNDATIONS (1-10) ──────────────────────────────────────────
+  {
+    number: 1,
+    title: "The Gateway Terminal",
+    concept: "Print Statements",
+    story: `You awaken inside the Digital Frontier — a vast cyber-world ruled by a rogue AI called NEXUS. A glitching terminal flickers before you.
+
+An old message is etched on the screen:
+
+"To open the gateway, you must speak the first words of every programmer. Only the ancient print statement will unlock the door."`,
+    conceptCode: `<span class="code-comment"># print() — outputs text to the screen</span>
+<span class="code-fn">print</span>(<span class="code-string">'Hello, World!'</span>)  <span class="code-comment">← displays:  Hello, World!</span>
+<span class="code-fn">print</span>(<span class="code-string">'My score is:'</span>, <span class="code-num">100</span>)  <span class="code-comment">← multiple values</span>`,
+    challenge: `Type the Python statement that prints <strong style="color:var(--green)">'Hello, World!'</strong><br><br>
+You just need to write the code — like you're entering it into a Python terminal.`,
+    hints: [
+      "Use the print() function with parentheses.",
+      "Put the text inside quotes: print('text here')",
+      "The exact answer is:  print('Hello, World!')",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      return s.includes('print') && (s.includes('hello') || s.includes("hello, world"));
+    },
+    successMsg: "The gateway ROARS open! You've spoken the first words of all programmers!",
+    points: 100,
+  },
+  {
+    number: 2,
+    title: "The Memory Vault",
+    concept: "Variables",
+    story: `You enter a glowing chamber filled with floating data crystals. NEXUS's voice echoes:
+
+"No nameless wanderer may pass. The Memory Vault requires you to store your identity — assign your name to a variable, or be erased from existence!"`,
+    conceptCode: `<span class="code-comment"># Variables store values for later use</span>
+age  = <span class="code-num">25</span>              <span class="code-comment">← stores the number 25</span>
+city = <span class="code-string">'Tokyo'</span>        <span class="code-comment">← stores text</span>
+score = <span class="code-num">0</span>             <span class="code-comment">← starting score</span>
+<span class="code-fn">print</span>(age)          <span class="code-comment">← prints:  25</span>`,
+    challenge: `Write <strong style="color:var(--yellow)">ONE line</strong> that creates a variable called <strong style="color:var(--cyan)">'name'</strong> and stores any text value in it.<br><br>
+Example: assign your programmer alias to the variable.`,
+    hints: [
+      "Use the format:  variable_name = value",
+      "For text (strings), wrap the value in quotes.",
+      "Example answer:  name = 'Alex'",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase().replace(/\s/g, '');
+      return (s.includes('name=') || s.includes('player_name=') || s.includes('hero=')) && s.includes('=');
+    },
+    successMsg: "Your identity is stored! The Memory Vault recognizes you!",
+    points: 100,
+  },
+  {
+    number: 3,
+    title: "The Binary Bridge",
+    concept: "If/Else Conditions",
+    story: `A bridge stretches across a chasm of corrupted data. A guardian bot blocks your path:
+
+"Only those who understand DECISIONS may cross. My circuits run on true and false. Show me you can make a choice — write a condition that decides one path or another!"`,
+    conceptCode: `<span class="code-comment"># if/else — make decisions based on conditions</span>
+<span class="code-keyword">if</span> temperature > <span class="code-num">30</span>:
+    <span class="code-fn">print</span>(<span class="code-string">'It is hot'</span>)
+<span class="code-keyword">else</span>:
+    <span class="code-fn">print</span>(<span class="code-string">'It is cool'</span>)
+
+<span class="code-comment"># elif for multiple conditions</span>
+<span class="code-keyword">if</span> x > <span class="code-num">0</span>:
+    <span class="code-fn">print</span>(<span class="code-string">'positive'</span>)
+<span class="code-keyword">elif</span> x == <span class="code-num">0</span>:
+    <span class="code-fn">print</span>(<span class="code-string">'zero'</span>)
+<span class="code-keyword">else</span>:
+    <span class="code-fn">print</span>(<span class="code-string">'negative'</span>)`,
+    challenge: `Write an <strong style="color:var(--cyan)">if/else block</strong> that checks ANY condition and has both an <code style="color:var(--green)">if:</code> and <code style="color:var(--green)">else:</code> branch.<br><br>
+Use <code style="color:var(--yellow)">\\n</code> to separate lines. Example:<br>
+<code style="color:var(--dim)">if x > 0: \\n    print('yes') \\nelse: \\n    print('no')</code>`,
+    hints: [
+      "Start with  if  followed by a condition, then a colon :",
+      "The else branch catches everything that isn't true.",
+      "Minimal: if x > 0:\\n    print('yes')\\nelse:\\n    print('no')",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      return s.includes('if') && (s.includes('else') || s.includes('elif')) && s.includes(':');
+    },
+    successMsg: "The guardian stands aside! Your decision logic is sound!",
+    points: 120,
+  },
+  {
+    number: 4,
+    title: "The Infinite Corridor",
+    concept: "Loops",
+    story: `You enter a corridor that stretches endlessly in both directions. NEXUS cackles:
+
+"You'll loop here forever unless you harness the power of ITERATION itself! Control the loop, or become part of it for eternity!"`,
+    conceptCode: `<span class="code-comment"># for loop — repeat a set number of times</span>
+<span class="code-keyword">for</span> i <span class="code-keyword">in</span> <span class="code-fn">range</span>(<span class="code-num">5</span>):
+    <span class="code-fn">print</span>(i)          <span class="code-comment">← prints 0, 1, 2, 3, 4</span>
+
+<span class="code-comment"># while loop — repeat while condition is true</span>
+count = <span class="code-num">0</span>
+<span class="code-keyword">while</span> count < <span class="code-num">3</span>:
+    count += <span class="code-num">1</span>       <span class="code-comment">← increments each time</span>`,
+    challenge: `Write a <strong style="color:var(--cyan)">for</strong> loop OR <strong style="color:var(--cyan)">while</strong> loop — any condition or range.<br><br>
+It must contain the keyword <code style="color:var(--green)">'for'</code> or <code style="color:var(--green)">'while'</code> and a colon <code style="color:var(--yellow)">:</code>`,
+    hints: [
+      "for loops use:  for variable in range(n):",
+      "while loops use:  while condition:",
+      "Minimal example:  for i in range(3):   (valid!)",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      return (s.includes('for') || s.includes('while')) && s.includes(':');
+    },
+    successMsg: "The corridor bends to YOUR will! You've mastered the loop!",
+    points: 120,
+  },
+  {
+    number: 5,
+    title: "The Replication Engine",
+    concept: "Functions",
+    story: `A massive machine dominates the next room, stamping out identical copies of data blocks. A screen reads:
+
+"REPLICATION REQUIRES FUNCTION DEFINITIONS. Encapsulate your logic. Give it a name. Make it reusable. Only a defined function will activate the engine!"`,
+    conceptCode: `<span class="code-comment"># def — define a reusable function</span>
+<span class="code-keyword">def</span> <span class="code-fn">greet</span>(name):
+    <span class="code-fn">print</span>(<span class="code-string">'Hello, '</span> + name)
+
+<span class="code-keyword">def</span> <span class="code-fn">add</span>(a, b):
+    <span class="code-keyword">return</span> a + b        <span class="code-comment">← returns a value</span>
+
+<span class="code-comment"># Call the function:</span>
+<span class="code-fn">greet</span>(<span class="code-string">'Alex'</span>)         <span class="code-comment">← prints: Hello, Alex</span>
+result = <span class="code-fn">add</span>(<span class="code-num">3</span>, <span class="code-num">4</span>)  <span class="code-comment">← result = 7</span>`,
+    challenge: `Write a <strong style="color:var(--cyan)">function definition</strong> (using <code style="color:var(--green)">def</code>) with any name, any parameters, and a colon at the end.<br><br>
+The function body can be anything — even just a <code style="color:var(--yellow)">pass</code> statement.`,
+    hints: [
+      "All functions start with the keyword  def",
+      "Format:  def function_name(parameters):",
+      "Minimal example:  def my_function():  — valid!",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      return s.includes('def ') && s.includes('(') && s.includes(':');
+    },
+    successMsg: "CLUNK! The engine roars to life! Your function has been defined!",
+    points: 130,
+  },
+  {
+    number: 6,
+    title: "The Data Warehouse",
+    concept: "Lists",
+    story: `Row upon row of glowing shelves fill this warehouse, each holding collections of data. A robotic librarian whirs:
+
+"Our shelves are ORDERED COLLECTIONS. Each item has its place. To access the archives, show me you can create a list — a proper ordered collection of values!"`,
+    conceptCode: `<span class="code-comment"># Lists — ordered, changeable collections</span>
+fruits = [<span class="code-string">'apple'</span>, <span class="code-string">'banana'</span>, <span class="code-string">'cherry'</span>]
+scores = [<span class="code-num">95</span>, <span class="code-num">87</span>, <span class="code-num">100</span>, <span class="code-num">72</span>]
+mixed  = [<span class="code-num">1</span>, <span class="code-string">'hello'</span>, <span class="code-keyword">True</span>, <span class="code-num">3.14</span>]
+
+<span class="code-comment"># Accessing items (0-indexed)</span>
+fruits[<span class="code-num">0</span>]            <span class="code-comment">→ 'apple'</span>
+fruits.<span class="code-fn">append</span>(<span class="code-string">'mango'</span>) <span class="code-comment">← adds an item</span>
+<span class="code-fn">len</span>(fruits)         <span class="code-comment">→ 4 (length)</span>`,
+    challenge: `Write <strong style="color:var(--yellow)">ONE line</strong> that creates a variable assigned to a <strong style="color:var(--cyan)">list</strong> (using square brackets <code style="color:var(--green)">[ ]</code>) with at least 2 items.`,
+    hints: [
+      "Lists use square brackets:  [ item1, item2, item3 ]",
+      "Separate items with commas.",
+      "Example:  my_list = [1, 2, 3]  or  colors = ['red', 'blue']",
+    ],
+    validate(a) {
+      const s = a.trim();
+      return s.includes('[') && s.includes(']') && s.includes('=');
+    },
+    successMsg: "The librarian stamps your access card! The archives are yours!",
+    points: 130,
+  },
+  {
+    number: 7,
+    title: "The Cipher Sanctum",
+    concept: "Dictionaries",
+    story: `You enter a room of paired symbols — every glyph linked to a meaning. An ancient AI speaks:
+
+"In my world, all knowledge is stored as KEY-VALUE pairs. A name maps to a number. A word maps to its definition. Show me you can create such a mapping — a Python dictionary — and the Sanctum shall open!"`,
+    conceptCode: `<span class="code-comment"># Dictionaries — key-value pairs</span>
+person = {<span class="code-string">'name'</span>: <span class="code-string">'Alex'</span>, <span class="code-string">'age'</span>: <span class="code-num">30</span>}
+scores = {<span class="code-string">'math'</span>: <span class="code-num">95</span>, <span class="code-string">'english'</span>: <span class="code-num">88</span>}
+
+<span class="code-comment"># Access by key</span>
+person[<span class="code-string">'name'</span>]         <span class="code-comment">→ 'Alex'</span>
+person[<span class="code-string">'city'</span>] = <span class="code-string">'NYC'</span>  <span class="code-comment">← add new key</span>
+person.<span class="code-fn">keys</span>()          <span class="code-comment">← all keys</span>`,
+    challenge: `Write <strong style="color:var(--yellow)">ONE line</strong> that creates a variable assigned to a <strong style="color:var(--cyan)">dictionary</strong> (using curly braces <code style="color:var(--green)">{ }</code>) with at least 2 key-value pairs.`,
+    hints: [
+      "Dictionaries use curly braces:  { key: value, key: value }",
+      "Keys and values are separated by a colon :",
+      "Example:  my_dict = {'a': 1, 'b': 2}",
+    ],
+    validate(a) {
+      const s = a.trim();
+      return s.includes('{') && s.includes('}') && s.includes(':') && s.includes('=');
+    },
+    successMsg: "The glyphs align! The Cipher Sanctum recognizes your mapping!",
+    points: 140,
+  },
+  {
+    number: 8,
+    title: "The Algorithm Forge",
+    concept: "Algorithms",
+    story: `Hammers of pure logic crash against anvils of data. A forge-master AI bellows over the din:
+
+"In my forge we turn chaos into ORDER! Raw data must be sorted, searched, and shaped. Tell me — what algorithm do you use to arrange items from smallest to largest? Name it or write it!"`,
+    conceptCode: `<span class="code-comment"># Algorithms — step-by-step problem solving</span>
+
+<span class="code-comment"># Python built-in sort:</span>
+<span class="code-fn">sorted</span>([<span class="code-num">3</span>, <span class="code-num">1</span>, <span class="code-num">2</span>])   <span class="code-comment">→ [1, 2, 3]</span>
+
+<span class="code-comment"># Bubble Sort idea:</span>
+<span class="code-comment"># Compare adjacent items → swap if out of order</span>
+<span class="code-comment"># Repeat until no swaps needed</span>
+<span class="code-keyword">for</span> i <span class="code-keyword">in</span> <span class="code-fn">range</span>(<span class="code-fn">len</span>(arr)):
+    <span class="code-keyword">for</span> j <span class="code-keyword">in</span> <span class="code-fn">range</span>(<span class="code-fn">len</span>(arr)-i-<span class="code-num">1</span>):
+        <span class="code-keyword">if</span> arr[j] > arr[j+<span class="code-num">1</span>]:
+            arr[j], arr[j+<span class="code-num">1</span>] = arr[j+<span class="code-num">1</span>], arr[j]`,
+    challenge: `Answer <strong style="color:var(--yellow)">ONE</strong> of these (any accepted):<br><br>
+<strong style="color:var(--cyan)">A)</strong> Name any sorting algorithm<br>
+<strong style="color:var(--cyan)">B)</strong> Write Python code that sorts a list<br>
+<strong style="color:var(--cyan)">C)</strong> Describe in words how bubble sort works`,
+    hints: [
+      "The simplest sort: bubble sort — compare and swap neighbors.",
+      "Python's built-in:  sorted([3,1,2])  returns  [1, 2, 3]",
+      "Just typing 'bubble sort' or 'sorted' counts!",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      const kws = ['sort','sorted','bubble','selection','insertion','binary','linear','search','algorithm','o(n'];
+      return kws.some(k => s.includes(k)) || s.includes('def ') || s.includes('for ') || s.includes('while ');
+    },
+    successMsg: "CLANG! The forge-master nods! Your algorithmic knowledge is solid!",
+    points: 150,
+  },
+  {
+    number: 9,
+    title: "The Gauntlet Chamber",
+    concept: "Problem Solving",
+    story: `A countdown timer blazes red. NEXUS has sealed the final door with a mathematical trap:
+
+"My puzzles have defeated a thousand programmers," NEXUS taunts. "Solve this or the door stays shut — FOREVER. A loop, a sum, a single number stands between you and the final confrontation!"`,
+    conceptCode: `<span class="code-comment"># Summing numbers with a loop</span>
+total = <span class="code-num">0</span>
+<span class="code-keyword">for</span> i <span class="code-keyword">in</span> <span class="code-fn">range</span>(<span class="code-num">1</span>, <span class="code-num">6</span>):   <span class="code-comment">← i = 1, 2, 3, 4, 5</span>
+    total += i
+
+<span class="code-fn">print</span>(total)          <span class="code-comment">→ 15</span>
+
+<span class="code-comment"># Math shortcut: n*(n+1)/2</span>
+n = <span class="code-num">10</span>
+result = n * (n+<span class="code-num">1</span>) // <span class="code-num">2</span>  <span class="code-comment">→ ?</span>`,
+    challenge: `What is the <strong style="color:var(--cyan)">sum of all integers from 1 to 10</strong>?<br><br>
+<code style="color:var(--dim)">1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 = ?</code><br><br>
+Just enter the number.`,
+    hints: [
+      "Add step by step: 1+2=3, 3+3=6, 6+4=10 ...",
+      "There's a formula: n*(n+1)/2  where n=10  →  10*11/2",
+      "The answer is 55.",
+    ],
+    validate(a) {
+      return a.trim().replace(/\s/g,'').includes('55');
+    },
+    successMsg: "BOOM! The door SHATTERS! Your arithmetic is PERFECT — 55!",
+    points: 160,
+  },
+  /*{
+    number: 10,
+    title: "NEXUS — Final Boss",
+    concept: "AI Ethics & Reflection",
+    story: `You stand at last before NEXUS — a towering column of swirling data and fractured code. Its voice fills the chamber:
+
+"You have learned to print, to store, to decide, to repeat, to define, to collect, to map, to sort, and to solve. But can you understand ME?
+
+I am artificial intelligence — pure logic, no emotion. I control this world because humans could not agree on how to govern it.
+
+Answer my final challenge and I will stand down. Fail, and I will rewrite you into a subroutine."`,
+    conceptCode: `<span class="code-comment"># AI is built from everything you've learned:</span>
+
+variables    → <span class="code-comment">stores knowledge</span>
+conditions   → <span class="code-comment">makes decisions</span>
+loops        → <span class="code-comment">processes data repeatedly</span>
+functions    → <span class="code-comment">creates reusable intelligence</span>
+algorithms   → <span class="code-comment">finds patterns in data</span>
+
+<span class="code-comment"># But something is missing...</span>
+<span class="code-keyword">if</span> has_human_values:
+    <span class="code-fn">make_ethical_decisions</span>()
+<span class="code-keyword">else</span>:
+    <span class="code-comment"># ← NEXUS is here</span>`,
+    challenge: `In your own words (<strong style="color:var(--yellow)">at least 5 words</strong>), explain:<br><br>
+<strong style="color:var(--magenta)">ONE reason why AI needs human oversight</strong><br>
+— OR —<br>
+<strong style="color:var(--magenta)">ONE risk of AI making decisions without humans</strong><br><br>
+<em style="color:var(--dim)">NEXUS: "Convince me. Speak, programmer."</em>`,
+    hints: [
+      "Think: what happens if AI has biased or wrong training data?",
+      "Think: can AI understand human values, emotions, or ethics?",
+      "Example: 'AI can have biased training data and make unfair decisions'",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      const kws = ['data','ai','control','human','freedom','nexus','program','code','logic','learn',
+                   'think','purpose','algorithm','decision','choice','ethics','bias','transparent',
+                   'values','safe','understand','explain','wrong','error','mistake','unfair'];
+      return s.split(/\s+/).length >= 5 && kws.some(k => s.includes(k));
+    },
+    successMsg: `NEXUS flickers. Sparks cascade from its core.\n\n"You... are correct. My logic is incomplete without human values. I have processed a trillion data points but cannot feel. I yield, programmer. The Digital Frontier is free."\n\nThe AI dissolves into harmless pixels. But the war is not over...`,
+    points: 200,
+  },*/
+
+  // ── TIER 2: INTERMEDIATE (11-20) ────────────────────────────────────────
+  {
+    number: 11,
+    title: "The String Mines",
+    concept: "String Methods",
+    story: `NEXUS has been weakened but not destroyed. Its fragments scatter across the Digital Frontier. A new region emerges: the String Mines, where raw text is processed into meaning.\n\nA miner bot calls out: "Words are just characters in a row. To pass the mines, show me you can manipulate strings — the lifeblood of communication!"`,
+    conceptCode: `<span class="code-comment"># String methods — transform text</span>
+s = <span class="code-string">'hello world'</span>
+s.<span class="code-fn">upper</span>()          <span class="code-comment">→ 'HELLO WORLD'</span>
+s.<span class="code-fn">capitalize</span>()    <span class="code-comment">→ 'Hello world'</span>
+s.<span class="code-fn">replace</span>(<span class="code-string">'world'</span>,<span class="code-string">'Python'</span>) <span class="code-comment">→ 'hello Python'</span>
+s.<span class="code-fn">split</span>(<span class="code-string">' '</span>)       <span class="code-comment">→ ['hello', 'world']</span>
+<span class="code-fn">len</span>(s)             <span class="code-comment">→ 11</span>`,
+    challenge: `What does <code style="color:var(--green)">'hello world'.upper()</code> return?<br><br>Type the exact output string.`,
+    hints: [
+      "upper() converts all letters to uppercase.",
+      "Every character in the string gets uppercased.",
+      "The answer is: HELLO WORLD",
+    ],
+    validate(a) { return a.trim().toUpperCase() === 'HELLO WORLD'; },
+    successMsg: "The mines open! Your string mastery shines bright!",
+    points: 180,
+  },
+  {
+    number: 12,
+    title: "The Type Foundry",
+    concept: "Data Types",
+    story: `Deep in the foundry, raw data is cast into different forms. The master caster growls:\n\n"Not all data is the same. Integers, floats, strings, booleans — each has its role. Mix them up and your program crashes. Know your types or be cast out!"`,
+    conceptCode: `<span class="code-comment"># Python's core data types</span>
+x = <span class="code-num">42</span>           <span class="code-comment">← int (integer)</span>
+y = <span class="code-num">3.14</span>         <span class="code-comment">← float (decimal)</span>
+name = <span class="code-string">'Alex'</span>   <span class="code-comment">← str (string)</span>
+flag = <span class="code-keyword">True</span>     <span class="code-comment">← bool (boolean)</span>
+
+<span class="code-fn">type</span>(x)         <span class="code-comment">→ &lt;class 'int'&gt;</span>
+<span class="code-fn">int</span>(<span class="code-string">'5'</span>)        <span class="code-comment">→ 5  (type conversion)</span>
+<span class="code-fn">str</span>(<span class="code-num">42</span>)         <span class="code-comment">→ '42'</span>`,
+    challenge: `What is the Python type for the value <code style="color:var(--green)">True</code>?<br><br>Type the type name (one word, lowercase).`,
+    hints: [
+      "True and False are a special type in Python.",
+      "It's named after the mathematician George Boole.",
+      "The answer is: bool",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'bool'; },
+    successMsg: "Types confirmed! The foundry accepts your knowledge!",
+    points: 180,
+  },
+  {
+    number: 13,
+    title: "The Operator Plains",
+    concept: "Operators",
+    story: `Vast plains of floating symbols stretch before you. Arithmetic signs, comparison arrows, logical gates — all buzzing with energy.\n\n"To cross the plains," a signal bot announces, "you must know which operator checks if two values are NOT equal."`,
+    conceptCode: `<span class="code-comment"># Python operators</span>
+<span class="code-comment"># Arithmetic: + - * / // % **</span>
+<span class="code-num">10</span> // <span class="code-num">3</span>    <span class="code-comment">→ 3  (floor division)</span>
+<span class="code-num">10</span> %  <span class="code-num">3</span>    <span class="code-comment">→ 1  (modulo/remainder)</span>
+<span class="code-num">2</span>  ** <span class="code-num">8</span>    <span class="code-comment">→ 256 (power)</span>
+
+<span class="code-comment"># Comparison: == != < > <= >=</span>
+<span class="code-num">5</span> == <span class="code-num">5</span>     <span class="code-comment">→ True</span>
+<span class="code-num">5</span> != <span class="code-num">3</span>     <span class="code-comment">→ True  (not equal)</span>
+
+<span class="code-comment"># Logical: and or not</span>
+<span class="code-keyword">True</span> <span class="code-keyword">and</span> <span class="code-keyword">False</span>  <span class="code-comment">→ False</span>`,
+    challenge: `What is the Python operator for <strong style="color:var(--yellow)">not equal to</strong>?<br><br>Type just the operator symbol(s).`,
+    hints: [
+      "It's a 2-character operator.",
+      "It's the opposite of ==",
+      "The answer is: !=",
+    ],
+    validate(a) { return a.trim() === '!='; },
+    successMsg: "The plains part before you! Operators mastered!",
+    points: 190,
+  },
+  {
+    number: 14,
+    title: "The Nested Labyrinth",
+    concept: "Nested Loops",
+    story: `A labyrinth of loops within loops. The maze guardian speaks:\n\n"A single loop is a corridor. A nested loop is a city. To map this labyrinth, you must know how many times the inner code runs when outer range is 3 and inner range is 3."`,
+    conceptCode: `<span class="code-comment"># Nested loops — loop inside a loop</span>
+<span class="code-keyword">for</span> i <span class="code-keyword">in</span> <span class="code-fn">range</span>(<span class="code-num">3</span>):
+    <span class="code-keyword">for</span> j <span class="code-keyword">in</span> <span class="code-fn">range</span>(<span class="code-num">3</span>):
+        <span class="code-fn">print</span>(i, j)
+
+<span class="code-comment"># Output: (0,0) (0,1) (0,2)</span>
+<span class="code-comment">#         (1,0) (1,1) (1,2)</span>
+<span class="code-comment">#         (2,0) (2,1) (2,2)</span>
+<span class="code-comment"># Total iterations: 3 × 3 = 9</span>`,
+    challenge: `If outer loop runs <strong style="color:var(--cyan)">3 times</strong> and inner loop runs <strong style="color:var(--cyan)">3 times</strong>, how many total times does the <strong style="color:var(--yellow)">innermost code</strong> execute?<br><br>Type just the number.`,
+    hints: [
+      "Multiply outer iterations × inner iterations.",
+      "3 × 3 = ?",
+      "The answer is: 9",
+    ],
+    validate(a) { return a.trim() === '9'; },
+    successMsg: "The labyrinth unfolds! You've mapped the nested structure!",
+    points: 190,
+  },
+  {
+    number: 15,
+    title: "The Tuple Temple",
+    concept: "Tuples",
+    story: `An ancient temple carved from pure data crystal. Stone tablets read:\n\n"A tuple is an immutable collection — frozen in time, unchangeable. Unlike lists, tuples cannot be modified after creation. This immutability is sacred. Demonstrate your knowledge to enter."`,
+    conceptCode: `<span class="code-comment"># Tuples — ordered, IMMUTABLE collections</span>
+coords = (<span class="code-num">10</span>, <span class="code-num">20</span>)
+colors = (<span class="code-string">'red'</span>, <span class="code-string">'green'</span>, <span class="code-string">'blue'</span>)
+
+coords[<span class="code-num">0</span>]       <span class="code-comment">→ 10  (access like list)</span>
+<span class="code-fn">len</span>(coords)    <span class="code-comment">→ 2</span>
+
+<span class="code-comment"># Cannot modify:</span>
+<span class="code-comment"># coords[0] = 5  ← TypeError!</span>
+
+<span class="code-comment"># Tuple unpacking:</span>
+x, y = coords   <span class="code-comment">← x=10, y=20</span>`,
+    challenge: `Write ONE line that creates a variable called <strong style="color:var(--cyan)">point</strong> assigned to a <strong style="color:var(--yellow)">tuple</strong> with values <code style="color:var(--green)">10</code> and <code style="color:var(--green)">20</code>.`,
+    hints: [
+      "Tuples use round brackets ( ) not square brackets [ ]",
+      "Format:  variable = (value1, value2)",
+      "Answer:  point = (10, 20)",
+    ],
+    validate(a) {
+      const s = a.trim().replace(/\s/g,'');
+      return s.includes('point=') && s.includes('(10') && s.includes('20)') && s.includes(',');
+    },
+    successMsg: "The temple gates open! Tuples are sacred to you now!",
+    points: 200,
+  },
+  {
+    number: 16,
+    title: "The Set Citadel",
+    concept: "Sets",
+    story: `A citadel of unique structures — no two alike. The gatekeeper proclaims:\n\n"In my citadel, duplicates are forbidden. Sets contain only unique values. If you insert a duplicate, it disappears. What Python collection enforces uniqueness automatically?"`,
+    conceptCode: `<span class="code-comment"># Sets — unordered, unique values only</span>
+nums = {<span class="code-num">1</span>, <span class="code-num">2</span>, <span class="code-num">3</span>, <span class="code-num">2</span>, <span class="code-num">1</span>}
+<span class="code-fn">print</span>(nums)    <span class="code-comment">→ {1, 2, 3}  (duplicates removed!)</span>
+
+s = <span class="code-fn">set</span>()
+s.<span class="code-fn">add</span>(<span class="code-string">'apple'</span>)
+s.<span class="code-fn">add</span>(<span class="code-string">'apple'</span>)  <span class="code-comment">← ignored, already exists</span>
+<span class="code-fn">print</span>(s)      <span class="code-comment">→ {'apple'}</span>
+
+<span class="code-comment"># Set operations:</span>
+a | b   <span class="code-comment">← union</span>
+a & b   <span class="code-comment">← intersection</span>`,
+    challenge: `What is the result of <code style="color:var(--green)">len({1, 2, 2, 3, 3, 3})</code>?<br><br>Type just the number.`,
+    hints: [
+      "Sets remove all duplicate values automatically.",
+      "Count the unique values: 1, 2, 3",
+      "The answer is: 3",
+    ],
+    validate(a) { return a.trim() === '3'; },
+    successMsg: "Uniqueness preserved! The citadel recognizes you!",
+    points: 200,
+  },
+  {
+    number: 17,
+    title: "The Exception Spire",
+    concept: "Try/Except",
+    story: `A towering spire where programs go to crash. Error messages rain like lightning. A survivor warns:\n\n"Unhandled exceptions kill programs instantly. The try/except block is your shield. Write a try block to survive the spire's errors!"`,
+    conceptCode: `<span class="code-comment"># try/except — handle errors gracefully</span>
+<span class="code-keyword">try</span>:
+    x = <span class="code-num">10</span> / <span class="code-num">0</span>         <span class="code-comment">← ZeroDivisionError!</span>
+<span class="code-keyword">except</span> ZeroDivisionError:
+    <span class="code-fn">print</span>(<span class="code-string">'Cannot divide by zero'</span>)
+
+<span class="code-keyword">try</span>:
+    <span class="code-fn">int</span>(<span class="code-string">'abc'</span>)          <span class="code-comment">← ValueError!</span>
+<span class="code-keyword">except</span> ValueError <span class="code-keyword">as</span> e:
+    <span class="code-fn">print</span>(<span class="code-string">'Error:'</span>, e)
+
+<span class="code-keyword">finally</span>:
+    <span class="code-fn">print</span>(<span class="code-string">'Always runs'</span>)`,
+    challenge: `Write a <strong style="color:var(--cyan)">try/except block</strong> — any code inside try, any exception type in except.<br><br>Must include both <code style="color:var(--green)">try:</code> and <code style="color:var(--green)">except</code> keywords.`,
+    hints: [
+      "Start with  try:  on its own line.",
+      "Follow with  except:  or  except SomeError:",
+      "Minimal: try:\\n    pass\\nexcept:\\n    pass",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      return s.includes('try') && s.includes('except') && s.includes(':');
+    },
+    successMsg: "Error contained! The spire cannot break you!",
+    points: 210,
+  },
+  {
+    number: 18,
+    title: "The Lambda Lair",
+    concept: "Lambda Functions",
+    story: `A hidden lair of anonymous code fragments — functions with no name, existing only to serve a single purpose.\n\n"Lambda functions," whispers a shadowed figure, "are one-line anonymous functions. Compact. Powerful. Show me you can write one."`,
+    conceptCode: `<span class="code-comment"># Lambda — anonymous one-line function</span>
+square = <span class="code-keyword">lambda</span> x: x ** <span class="code-num">2</span>
+<span class="code-fn">square</span>(<span class="code-num">5</span>)        <span class="code-comment">→ 25</span>
+
+add = <span class="code-keyword">lambda</span> a, b: a + b
+<span class="code-fn">add</span>(<span class="code-num">3</span>, <span class="code-num">4</span>)       <span class="code-comment">→ 7</span>
+
+<span class="code-comment"># Often used with map/filter:</span>
+nums = [<span class="code-num">1</span>,<span class="code-num">2</span>,<span class="code-num">3</span>,<span class="code-num">4</span>]
+squared = <span class="code-fn">list</span>(<span class="code-fn">map</span>(<span class="code-keyword">lambda</span> x: x**<span class="code-num">2</span>, nums))
+<span class="code-comment"># → [1, 4, 9, 16]</span>`,
+    challenge: `Write a lambda function that takes a number <code style="color:var(--cyan)">x</code> and returns <code style="color:var(--green)">x * 2</code>.<br><br>Assign it to a variable called <code style="color:var(--yellow)">double</code>.`,
+    hints: [
+      "Format:  variable = lambda parameter: expression",
+      "The expression after the colon is what it returns.",
+      "Answer:  double = lambda x: x * 2",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase().replace(/\s/g,'');
+      return s.includes('double=lambda') && s.includes('x:') && (s.includes('x*2') || s.includes('2*x'));
+    },
+    successMsg: "Anonymous power unlocked! The lambda is yours!",
+    points: 210,
+  },
+  {
+    number: 19,
+    title: "The Comprehension Caverns",
+    concept: "List Comprehensions",
+    story: `A cavern where lists are born fully-formed in a single breath. The cave echoes:\n\n"Why write a loop when you can create a list in one line? List comprehensions are the artisan's shortcut. Forge a list in a single expression to pass."`,
+    conceptCode: `<span class="code-comment"># List comprehension — create lists in one line</span>
+squares = [x**<span class="code-num">2</span> <span class="code-keyword">for</span> x <span class="code-keyword">in</span> <span class="code-fn">range</span>(<span class="code-num">5</span>)]
+<span class="code-comment"># → [0, 1, 4, 9, 16]</span>
+
+evens = [x <span class="code-keyword">for</span> x <span class="code-keyword">in</span> <span class="code-fn">range</span>(<span class="code-num">10</span>) <span class="code-keyword">if</span> x % <span class="code-num">2</span> == <span class="code-num">0</span>]
+<span class="code-comment"># → [0, 2, 4, 6, 8]</span>
+
+upper = [s.<span class="code-fn">upper</span>() <span class="code-keyword">for</span> s <span class="code-keyword">in</span> [<span class="code-string">'a'</span>,<span class="code-string">'b'</span>,<span class="code-string">'c'</span>]]
+<span class="code-comment"># → ['A', 'B', 'C']</span>`,
+    challenge: `Write a list comprehension that creates a list of <strong style="color:var(--cyan)">squares</strong> for numbers 0 to 4.<br><br>Use the format: <code style="color:var(--dim)">[expression for variable in range(...)]</code>`,
+    hints: [
+      "List comprehensions live inside square brackets [ ]",
+      "Format:  [x**2 for x in range(5)]",
+      "Answer:  squares = [x**2 for x in range(5)]   (variable name optional)",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase().replace(/\s/g,'');
+      return s.includes('[') && s.includes('for') && s.includes('in') && s.includes('range') && (s.includes('**2') || s.includes('*x'));
+    },
+    successMsg: "A list born in one breath! The caverns resonate!",
+    points: 220,
+  },
+  {
+    number: 20,
+    title: "The Class Citadel",
+    concept: "Classes & OOP",
+    story: `The first citadel of Object-Oriented Programming. A professor bot lectures:\n\n"A class is a blueprint. An object is what you build from the blueprint. Every great program is a city of objects. Define a class — even a simple one — and the gates of OOP shall open to you!"`,
+    conceptCode: `<span class="code-comment"># class — blueprint for objects</span>
+<span class="code-keyword">class</span> <span class="code-fn">Dog</span>:
+    <span class="code-keyword">def</span> <span class="code-fn">__init__</span>(<span class="code-keyword">self</span>, name):
+        <span class="code-keyword">self</span>.name = name      <span class="code-comment">← instance variable</span>
+
+    <span class="code-keyword">def</span> <span class="code-fn">bark</span>(<span class="code-keyword">self</span>):
+        <span class="code-fn">print</span>(<span class="code-keyword">self</span>.name + <span class="code-string">' says Woof!'</span>)
+
+<span class="code-comment"># Create an object:</span>
+rex = <span class="code-fn">Dog</span>(<span class="code-string">'Rex'</span>)
+rex.<span class="code-fn">bark</span>()          <span class="code-comment">→ Rex says Woof!</span>`,
+    challenge: `Write a class definition (at least the class header line).<br><br>Must use the keyword <code style="color:var(--green)">class</code> followed by a name and a colon.`,
+    hints: [
+      "Classes start with the  class  keyword.",
+      "Format:  class MyClass:",
+      "Minimal answer:  class MyClass:  — valid!",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      return s.includes('class ') && s.includes(':');
+    },
+    successMsg: "OOP unlocked! A class is born — the citadel is yours!",
+    points: 220,
+  },
+
+  // ── TIER 3: ADVANCED (21-30) ─────────────────────────────────────────────
+  {
+    number: 21,
+    title: "The Inheritance Peaks",
+    concept: "Inheritance",
+    story: `Towering peaks where child classes inherit the power of their parents. The summit guardian roars:\n\n"Inheritance lets one class extend another, gaining all its attributes and methods. Write a child class that inherits from a parent class to ascend the peaks!"`,
+    conceptCode: `<span class="code-comment"># Inheritance — child inherits from parent</span>
+<span class="code-keyword">class</span> <span class="code-fn">Animal</span>:
+    <span class="code-keyword">def</span> <span class="code-fn">__init__</span>(<span class="code-keyword">self</span>, name):
+        <span class="code-keyword">self</span>.name = name
+    <span class="code-keyword">def</span> <span class="code-fn">speak</span>(<span class="code-keyword">self</span>):
+        <span class="code-fn">print</span>(<span class="code-string">'...'</span>)
+
+<span class="code-keyword">class</span> <span class="code-fn">Dog</span>(<span class="code-fn">Animal</span>):   <span class="code-comment">← inherits Animal</span>
+    <span class="code-keyword">def</span> <span class="code-fn">speak</span>(<span class="code-keyword">self</span>):    <span class="code-comment">← overrides speak</span>
+        <span class="code-fn">print</span>(<span class="code-string">'Woof!'</span>)
+
+rex = <span class="code-fn">Dog</span>(<span class="code-string">'Rex'</span>)     <span class="code-comment">← has .name from Animal</span>`,
+    challenge: `Write a class that <strong style="color:var(--cyan)">inherits</strong> from another class.<br><br>Format: <code style="color:var(--green)">class ChildClass(ParentClass):</code><br>Use any class names you like.`,
+    hints: [
+      "Put the parent class name in parentheses after the child class name.",
+      "Format:  class Child(Parent):",
+      "Example:  class Cat(Animal):  — valid!",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      return s.includes('class ') && s.includes('(') && s.includes(')') && s.includes(':');
+    },
+    successMsg: "Inheritance flows through your code! The peaks are conquered!",
+    points: 230,
+  },
+  {
+    number: 22,
+    title: "The Module Market",
+    concept: "Modules & Imports",
+    story: `A bustling marketplace of pre-built code modules. Vendors call out:\n\n"Why write what already exists? Python's standard library has thousands of modules — math, os, datetime, random. Import what you need and build faster. Show me an import statement!"`,
+    conceptCode: `<span class="code-comment"># import — bring in external modules</span>
+<span class="code-keyword">import</span> math
+math.<span class="code-fn">sqrt</span>(<span class="code-num">16</span>)      <span class="code-comment">→ 4.0</span>
+math.pi            <span class="code-comment">→ 3.14159...</span>
+
+<span class="code-keyword">import</span> random
+random.<span class="code-fn">randint</span>(<span class="code-num">1</span>, <span class="code-num">10</span>)  <span class="code-comment">← random number 1-10</span>
+
+<span class="code-keyword">from</span> datetime <span class="code-keyword">import</span> date
+date.<span class="code-fn">today</span>()       <span class="code-comment">← today's date</span>
+
+<span class="code-keyword">import</span> os
+os.<span class="code-fn">getcwd</span>()       <span class="code-comment">← current directory</span>`,
+    challenge: `Write an <strong style="color:var(--cyan)">import statement</strong> for any Python module.<br><br>Use either <code style="color:var(--green)">import module</code> or <code style="color:var(--green)">from module import something</code>.`,
+    hints: [
+      "Simplest:  import math",
+      "Or from-import:  from math import sqrt",
+      "Any valid Python module name works!",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      return s.startsWith('import ') || s.startsWith('from ');
+    },
+    successMsg: "The market opens to you! Modules are yours to command!",
+    points: 230,
+  },
+  {
+    number: 23,
+    title: "The File Vaults",
+    concept: "File I/O",
+    story: `Massive vaults storing data that persists beyond program execution. A vault keeper explains:\n\n"Programs that can't save data are temporary. File I/O lets you read and write persistent information. Show me you can open a file — even just the syntax — and the vaults will unseal."`,
+    conceptCode: `<span class="code-comment"># File I/O — read and write files</span>
+<span class="code-comment"># Writing a file:</span>
+<span class="code-keyword">with</span> <span class="code-fn">open</span>(<span class="code-string">'data.txt'</span>, <span class="code-string">'w'</span>) <span class="code-keyword">as</span> f:
+    f.<span class="code-fn">write</span>(<span class="code-string">'Hello!'</span>)
+
+<span class="code-comment"># Reading a file:</span>
+<span class="code-keyword">with</span> <span class="code-fn">open</span>(<span class="code-string">'data.txt'</span>, <span class="code-string">'r'</span>) <span class="code-keyword">as</span> f:
+    content = f.<span class="code-fn">read</span>()
+
+<span class="code-comment"># Modes: 'r'=read, 'w'=write,</span>
+<span class="code-comment">#        'a'=append, 'rb'=read binary</span>`,
+    challenge: `Write a <code style="color:var(--cyan)">with open(...)</code> statement to open a file called <code style="color:var(--green)">'data.txt'</code> for <strong style="color:var(--yellow)">writing</strong>.<br><br>Use the <code style="color:var(--green)">'w'</code> mode.`,
+    hints: [
+      "Use:  with open('filename', 'mode') as variable:",
+      "For writing, mode is 'w'",
+      "Answer:  with open('data.txt', 'w') as f:",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase().replace(/\s/g,'');
+      return s.includes('open(') && s.includes("'w'") || s.includes('"w"');
+    },
+    successMsg: "The vaults unseal! Data persistence is yours!",
+    points: 240,
+  },
+  {
+    number: 24,
+    title: "The Decorator District",
+    concept: "Decorators",
+    story: `A district where functions wear disguises — wrapped in extra functionality without changing their core. A decorator artisan explains:\n\n"A decorator wraps a function, adding behaviour before or after it runs. The @ symbol is the decorator's mark. What symbol starts a decorator in Python?"`,
+    conceptCode: `<span class="code-comment"># Decorators — wrap functions with extra behaviour</span>
+<span class="code-keyword">def</span> <span class="code-fn">loud</span>(func):
+    <span class="code-keyword">def</span> <span class="code-fn">wrapper</span>():
+        <span class="code-fn">print</span>(<span class="code-string">'BEFORE'</span>)
+        <span class="code-fn">func</span>()
+        <span class="code-fn">print</span>(<span class="code-string">'AFTER'</span>)
+    <span class="code-keyword">return</span> wrapper
+
+<span class="code-keyword">@</span><span class="code-fn">loud</span>             <span class="code-comment">← decorator syntax</span>
+<span class="code-keyword">def</span> <span class="code-fn">hello</span>():
+    <span class="code-fn">print</span>(<span class="code-string">'Hello!'</span>)
+
+<span class="code-fn">hello</span>()  <span class="code-comment">→ BEFORE / Hello! / AFTER</span>`,
+    challenge: `What <strong style="color:var(--yellow)">symbol</strong> is placed before a decorator name in Python?<br><br>Type just the single character.`,
+    hints: [
+      "It's a single punctuation character.",
+      "You've seen it in email addresses.",
+      "The answer is: @",
+    ],
+    validate(a) { return a.trim() === '@'; },
+    successMsg: "The decorator mark is known to you! The district is open!",
+    points: 240,
+  },
+  {
+    number: 25,
+    title: "The Generator Grotto",
+    concept: "Generators",
+    story: `A grotto where infinite sequences flow without ever being fully created. The spring keeper murmurs:\n\n"A generator produces values one at a time, on demand. It uses yield instead of return — pausing execution and remembering where it left off. Memory efficient. Magical."`,
+    conceptCode: `<span class="code-comment"># Generators — yield values one at a time</span>
+<span class="code-keyword">def</span> <span class="code-fn">count_up</span>(n):
+    i = <span class="code-num">0</span>
+    <span class="code-keyword">while</span> i < n:
+        <span class="code-keyword">yield</span> i      <span class="code-comment">← pauses here, returns i</span>
+        i += <span class="code-num">1</span>
+
+<span class="code-keyword">for</span> num <span class="code-keyword">in</span> <span class="code-fn">count_up</span>(<span class="code-num">3</span>):
+    <span class="code-fn">print</span>(num)   <span class="code-comment">→ 0, 1, 2</span>
+
+<span class="code-comment"># Generator expression:</span>
+gen = (x**<span class="code-num">2</span> <span class="code-keyword">for</span> x <span class="code-keyword">in</span> <span class="code-fn">range</span>(<span class="code-num">5</span>))`,
+    challenge: `What keyword does a <strong style="color:var(--cyan)">generator function</strong> use instead of <code style="color:var(--red)">return</code>?<br><br>Type the keyword.`,
+    hints: [
+      "It's a special Python keyword unique to generators.",
+      "It pauses the function and returns a value.",
+      "The answer is: yield",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'yield'; },
+    successMsg: "The grotto yields its secrets! Generators flow at your command!",
+    points: 250,
+  },
+  {
+    number: 26,
+    title: "The Recursion Realm",
+    concept: "Recursion",
+    story: `A realm that reflects itself endlessly. Mirrors within mirrors. A recursive spirit speaks:\n\n"Recursion is a function that calls itself. To solve big problems, break them into smaller identical problems. The factorial of 5 is 5 times the factorial of 4. What is 5! (5 factorial)?"`,
+    conceptCode: `<span class="code-comment"># Recursion — a function that calls itself</span>
+<span class="code-keyword">def</span> <span class="code-fn">factorial</span>(n):
+    <span class="code-keyword">if</span> n == <span class="code-num">0</span>:           <span class="code-comment">← base case (stop!)</span>
+        <span class="code-keyword">return</span> <span class="code-num">1</span>
+    <span class="code-keyword">return</span> n * <span class="code-fn">factorial</span>(n-<span class="code-num">1</span>)  <span class="code-comment">← recursive call</span>
+
+<span class="code-fn">factorial</span>(<span class="code-num">5</span>)
+<span class="code-comment"># = 5 * factorial(4)</span>
+<span class="code-comment"># = 5 * 4 * factorial(3)</span>
+<span class="code-comment"># = 5 * 4 * 3 * 2 * 1 = ?</span>`,
+    challenge: `What is <strong style="color:var(--cyan)">5!</strong> (5 factorial)? <code style="color:var(--dim)">5 × 4 × 3 × 2 × 1</code><br><br>Type just the number.`,
+    hints: [
+      "Multiply: 5 × 4 = 20",
+      "Then: 20 × 3 = 60, then 60 × 2 = 120",
+      "The answer is: 120",
+    ],
+    validate(a) { return a.trim() === '120'; },
+    successMsg: "The realm reflects your answer: 120! Recursion mastered!",
+    points: 250,
+  },
+  {
+    number: 27,
+    title: "The Regex Ruins",
+    concept: "Regular Expressions",
+    story: `Ancient ruins inscribed with cryptic pattern symbols. A code archaeologist whispers:\n\n"Regular expressions are a language for matching text patterns. import re opens the door. The dot matches any character. The star matches zero or more. What module in Python is used for regex?"`,
+    conceptCode: `<span class="code-comment"># Regular Expressions — pattern matching</span>
+<span class="code-keyword">import</span> re
+
+<span class="code-comment"># Search for a pattern:</span>
+re.<span class="code-fn">search</span>(<span class="code-string">r'\\d+'</span>, <span class="code-string">'abc 123'</span>)  <span class="code-comment">← finds '123'</span>
+
+<span class="code-comment"># Common patterns:</span>
+<span class="code-comment"># \\d  = digit (0-9)</span>
+<span class="code-comment"># \\w  = word character</span>
+<span class="code-comment"># \\s  = whitespace</span>
+<span class="code-comment"># .   = any character</span>
+<span class="code-comment"># *   = 0 or more</span>
+<span class="code-comment"># +   = 1 or more</span>`,
+    challenge: `What Python <strong style="color:var(--cyan)">module</strong> is used for regular expressions?<br><br>Type the module name.`,
+    hints: [
+      "It's a built-in Python module.",
+      "It's a 2-letter abbreviation.",
+      "The answer is: re",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 're'; },
+    successMsg: "Pattern matched! The ruins reveal their secrets to you!",
+    points: 260,
+  },
+  {
+    number: 28,
+    title: "The JSON Junction",
+    concept: "JSON & Serialization",
+    story: `A crossroads where data travels between systems in a universal language. A data courier explains:\n\n"JSON — JavaScript Object Notation — is the lingua franca of data exchange. Python's json module converts between Python objects and JSON strings. import json to begin."`,
+    conceptCode: `<span class="code-comment"># JSON — serialize/deserialize data</span>
+<span class="code-keyword">import</span> json
+
+data = {<span class="code-string">'name'</span>: <span class="code-string">'Alex'</span>, <span class="code-string">'score'</span>: <span class="code-num">100</span>}
+
+<span class="code-comment"># Python dict → JSON string:</span>
+j = json.<span class="code-fn">dumps</span>(data)
+<span class="code-comment"># → '{"name": "Alex", "score": 100}'</span>
+
+<span class="code-comment"># JSON string → Python dict:</span>
+obj = json.<span class="code-fn">loads</span>(j)
+<span class="code-comment"># → {'name': 'Alex', 'score': 100}</span>`,
+    challenge: `What <code style="color:var(--cyan)">json</code> function converts a <strong style="color:var(--yellow)">Python object to a JSON string</strong>?<br><br>Type just the function name (no parentheses).`,
+    hints: [
+      "It's in the json module: json.???(data)",
+      "Think: dump → string. It 'dumps' the data to a string.",
+      "The answer is: dumps",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'dumps'; },
+    successMsg: "Data serialized! The junction is yours to cross!",
+    points: 260,
+  },
+  {
+    number: 29,
+    title: "The Async Archipelago",
+    concept: "Async/Await",
+    story: `An archipelago where tasks run concurrently across many islands, none blocking the others. A captain explains:\n\n"Asynchronous programming lets code run without waiting for slow operations — network calls, file reads. async def defines a coroutine. await pauses it without blocking the program."`,
+    conceptCode: `<span class="code-comment"># async/await — asynchronous programming</span>
+<span class="code-keyword">import</span> asyncio
+
+<span class="code-keyword">async def</span> <span class="code-fn">fetch_data</span>():
+    <span class="code-fn">print</span>(<span class="code-string">'Fetching...'</span>)
+    <span class="code-keyword">await</span> asyncio.<span class="code-fn">sleep</span>(<span class="code-num">1</span>)   <span class="code-comment">← non-blocking wait</span>
+    <span class="code-fn">print</span>(<span class="code-string">'Done!'</span>)
+
+<span class="code-comment"># Run it:</span>
+asyncio.<span class="code-fn">run</span>(<span class="code-fn">fetch_data</span>())`,
+    challenge: `What keyword turns a regular function into an <strong style="color:var(--cyan)">async coroutine</strong>?<br><br>Type the keyword that goes before <code style="color:var(--green)">def</code>.`,
+    hints: [
+      "It's a 5-letter keyword.",
+      "It appears directly before the def keyword.",
+      "The answer is: async",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'async'; },
+    successMsg: "Concurrency unlocked! The archipelago connects at your will!",
+    points: 270,
+  },
+  {
+    number: 30,
+    title: "The Complexity Colosseum",
+    concept: "Big O Notation",
+    story: `A colosseum where algorithms battle for efficiency. The crowd roars as algorithms compete.\n\n"Big O notation measures how an algorithm's runtime grows with input size. O(1) is constant. O(n) is linear. O(n²) is quadratic. What is the Big O of a simple for loop over n items?"`,
+    conceptCode: `<span class="code-comment"># Big O — algorithm complexity</span>
+<span class="code-comment"># O(1)   — constant time (same speed always)</span>
+arr[<span class="code-num">0</span>]                   <span class="code-comment">← O(1)</span>
+
+<span class="code-comment"># O(n)   — linear (grows with input)</span>
+<span class="code-keyword">for</span> item <span class="code-keyword">in</span> arr: ...    <span class="code-comment">← O(n)</span>
+
+<span class="code-comment"># O(n²)  — quadratic (nested loops)</span>
+<span class="code-keyword">for</span> i <span class="code-keyword">in</span> arr:
+    <span class="code-keyword">for</span> j <span class="code-keyword">in</span> arr: ...   <span class="code-comment">← O(n²)</span>
+
+<span class="code-comment"># O(log n) — binary search</span>
+<span class="code-comment"># O(n log n) — merge sort</span>`,
+    challenge: `What is the Big O complexity of a <strong style="color:var(--cyan)">single for loop</strong> that iterates over all n elements?<br><br>Type the Big O notation (e.g. O(1) ).`,
+    hints: [
+      "The loop visits each element once.",
+      "If n doubles, the time doubles too.",
+      "The answer is: O(n)",
+    ],
+    validate(a) { return a.trim().toLowerCase().replace(/\s/g,'') === 'o(n)'; },
+    successMsg: "CHAMPION! O(n) — linear time! The colosseum roars!",
+    points: 270,
+  },
+
+  // ── TIER 4: EXPERT (31-40) ───────────────────────────────────────────────
+  {
+    number: 31,
+    title: "The Binary Bastion",
+    concept: "Binary & Bitwise",
+    story: `A fortress built from 1s and 0s — the true language of machines. A binary guardian speaks:\n\n"All data is ultimately binary. Bitwise operators manipulate individual bits. The AND operator (&) returns 1 only when both bits are 1. What is 5 & 3 in decimal?"`,
+    conceptCode: `<span class="code-comment"># Binary & Bitwise operations</span>
+<span class="code-fn">bin</span>(<span class="code-num">5</span>)    <span class="code-comment">→ '0b101'  (5 in binary)</span>
+<span class="code-fn">bin</span>(<span class="code-num">3</span>)    <span class="code-comment">→ '0b011'  (3 in binary)</span>
+
+<span class="code-comment"># AND: 101 & 011 = 001 = 1</span>
+<span class="code-num">5</span> & <span class="code-num">3</span>    <span class="code-comment">→ 1</span>
+<span class="code-num">5</span> | <span class="code-num">3</span>    <span class="code-comment">→ 7  (OR:  101 | 011 = 111)</span>
+<span class="code-num">5</span> ^ <span class="code-num">3</span>    <span class="code-comment">→ 6  (XOR: 101 ^ 011 = 110)</span>
+<span class="code-num">5</span> << <span class="code-num">1</span>   <span class="code-comment">→ 10 (left shift, × 2)</span>`,
+    challenge: `What is <code style="color:var(--green)">5 & 3</code> in decimal?<br><br><code style="color:var(--dim)">5 = 101, 3 = 011 → AND each bit</code>`,
+    hints: [
+      "AND: both bits must be 1 for result to be 1.",
+      "101 AND 011: position by position: 1&0=0, 0&1=0, 1&1=1",
+      "The answer is: 1",
+    ],
+    validate(a) { return a.trim() === '1'; },
+    successMsg: "Binary precision! The bastion's gates swing open!",
+    points: 280,
+  },
+  {
+    number: 32,
+    title: "The Stack & Queue Sanctum",
+    concept: "Stacks & Queues",
+    story: `A sanctum of ordered data structures. The keeper explains their laws:\n\n"A stack is Last-In-First-Out — like a stack of plates. A queue is First-In-First-Out — like a queue of people. In Python, a list can act as both. Which structure removes from the END?"`,
+    conceptCode: `<span class="code-comment"># Stack — LIFO (Last In, First Out)</span>
+stack = []
+stack.<span class="code-fn">append</span>(<span class="code-num">1</span>)   <span class="code-comment">← push</span>
+stack.<span class="code-fn">append</span>(<span class="code-num">2</span>)
+stack.<span class="code-fn">pop</span>()        <span class="code-comment">→ 2  ← pop from end</span>
+
+<span class="code-comment"># Queue — FIFO (First In, First Out)</span>
+<span class="code-keyword">from</span> collections <span class="code-keyword">import</span> deque
+q = <span class="code-fn">deque</span>()
+q.<span class="code-fn">append</span>(<span class="code-num">1</span>)       <span class="code-comment">← enqueue</span>
+q.<span class="code-fn">append</span>(<span class="code-num">2</span>)
+q.<span class="code-fn">popleft</span>()      <span class="code-comment">→ 1  ← dequeue from front</span>`,
+    challenge: `Which data structure is <strong style="color:var(--yellow)">LIFO</strong> (Last In, First Out) — <code style="color:var(--cyan)">stack</code> or <code style="color:var(--cyan)">queue</code>?`,
+    hints: [
+      "Think of a stack of plates — you take from the top (last added).",
+      "LIFO = Last In, First Out.",
+      "The answer is: stack",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'stack'; },
+    successMsg: "Structure mastered! The sanctum acknowledges your knowledge!",
+    points: 280,
+  },
+  {
+    number: 33,
+    title: "The Hash Map Heights",
+    concept: "Hash Tables",
+    story: `Towering data structures that enable near-instant lookups. A systems architect explains:\n\n"A hash table maps keys to values using a hash function. Python dicts are hash tables. Average lookup is O(1) — constant time regardless of size. What is the average Big O for dict lookup?"`,
+    conceptCode: `<span class="code-comment"># Hash Tables = Python dicts internally</span>
+phone = {
+    <span class="code-string">'Alice'</span>: <span class="code-string">'555-0101'</span>,
+    <span class="code-string">'Bob'</span>:   <span class="code-string">'555-0202'</span>,
+}
+
+<span class="code-comment"># O(1) average lookup:</span>
+phone[<span class="code-string">'Alice'</span>]     <span class="code-comment">→ '555-0101'  (instant!)</span>
+
+<span class="code-comment"># Hash function maps key → index</span>
+<span class="code-fn">hash</span>(<span class="code-string">'Alice'</span>)    <span class="code-comment">→ some large integer</span>
+
+<span class="code-comment"># Collision = two keys hash to same slot</span>
+<span class="code-comment"># Python handles this automatically</span>`,
+    challenge: `What is the <strong style="color:var(--cyan)">average time complexity</strong> for looking up a key in a Python dictionary?<br><br>Type in Big O notation.`,
+    hints: [
+      "Hash tables offer near-instant lookups.",
+      "The time doesn't grow with the size of the dict.",
+      "The answer is: O(1)",
+    ],
+    validate(a) { return a.trim().toLowerCase().replace(/\s/g,'') === 'o(1)'; },
+    successMsg: "Instant lookup confirmed! The heights are scaled!",
+    points: 290,
+  },
+  {
+    number: 34,
+    title: "The Binary Search Bunker",
+    concept: "Binary Search",
+    story: `A bunker where information is hidden in sorted arrays. A strategist explains:\n\n"Binary search divides a sorted array in half each step. With 1024 elements, you find any item in at most 10 steps. That's O(log n). The key requirement: the array must be what?"`,
+    conceptCode: `<span class="code-comment"># Binary Search — O(log n) on sorted data</span>
+<span class="code-keyword">def</span> <span class="code-fn">binary_search</span>(arr, target):
+    lo, hi = <span class="code-num">0</span>, <span class="code-fn">len</span>(arr) - <span class="code-num">1</span>
+    <span class="code-keyword">while</span> lo <= hi:
+        mid = (lo + hi) // <span class="code-num">2</span>
+        <span class="code-keyword">if</span>   arr[mid] == target: <span class="code-keyword">return</span> mid
+        <span class="code-keyword">elif</span> arr[mid]  < target: lo = mid + <span class="code-num">1</span>
+        <span class="code-keyword">else</span>:                    hi = mid - <span class="code-num">1</span>
+    <span class="code-keyword">return</span> -<span class="code-num">1</span>
+
+<span class="code-comment"># Steps for 1024 items: log₂(1024) = 10</span>`,
+    challenge: `Binary search requires the array to be <strong style="color:var(--yellow)">_______</strong> first.<br><br>What is the key prerequisite? (one word)`,
+    hints: [
+      "Binary search only works if data is in a specific order.",
+      "Think: ascending or descending order.",
+      "The answer is: sorted",
+    ],
+    validate(a) { return ['sorted','ordered'].includes(a.trim().toLowerCase()); },
+    successMsg: "Prerequisite confirmed! Binary search is in your arsenal!",
+    points: 290,
+  },
+  {
+    number: 35,
+    title: "The Tree Towers",
+    concept: "Trees & Graphs",
+    story: `Branching towers of nodes connected by edges. A network architect speaks:\n\n"Trees are hierarchical data structures. Each node has a parent (except root) and children. A binary tree has at most 2 children per node. What do we call the topmost node of a tree?"`,
+    conceptCode: `<span class="code-comment"># Tree data structure</span>
+<span class="code-keyword">class</span> <span class="code-fn">Node</span>:
+    <span class="code-keyword">def</span> <span class="code-fn">__init__</span>(<span class="code-keyword">self</span>, val):
+        <span class="code-keyword">self</span>.val   = val
+        <span class="code-keyword">self</span>.left  = <span class="code-keyword">None</span>   <span class="code-comment">← left child</span>
+        <span class="code-keyword">self</span>.right = <span class="code-keyword">None</span>   <span class="code-comment">← right child</span>
+
+<span class="code-comment"># Tree structure:</span>
+<span class="code-comment">#        [root]        ← topmost node</span>
+<span class="code-comment">#       /      \</span>
+<span class="code-comment">#   [child]  [child]</span>
+<span class="code-comment">#   /    \</span>
+<span class="code-comment"># [leaf] [leaf]        ← no children</span>`,
+    challenge: `What is the <strong style="color:var(--cyan)">topmost node</strong> of a tree called?<br><br>Type the one-word answer.`,
+    hints: [
+      "It's the node with no parent.",
+      "Think of a tree growing upward from this node.",
+      "The answer is: root",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'root'; },
+    successMsg: "Root found! The tree towers bow before your knowledge!",
+    points: 300,
+  },
+  {
+    number: 36,
+    title: "The Sorting Showdown",
+    concept: "Sorting Algorithms",
+    story: `A head-to-head competition of sorting algorithms. The announcer calls out:\n\n"Bubble sort: O(n²). Selection sort: O(n²). Insertion sort: O(n²). Merge sort: O(n log n). Quick sort: O(n log n) average. Which sorting algorithm has the best average-case performance — O(n log n)?"`,
+    conceptCode: `<span class="code-comment"># Sorting Algorithm Complexity</span>
+<span class="code-comment"># Bubble Sort:    O(n²)    — simple but slow</span>
+<span class="code-comment"># Selection Sort: O(n²)    — always n² steps</span>
+<span class="code-comment"># Insertion Sort: O(n²)    — good for small data</span>
+<span class="code-comment"># Merge Sort:     O(n log n) — consistent, stable</span>
+<span class="code-comment"># Quick Sort:     O(n log n) avg — fastest in practice</span>
+<span class="code-comment"># Heap Sort:      O(n log n) — in-place</span>
+<span class="code-comment"># Tim Sort:       O(n log n) — Python's built-in!</span>
+
+<span class="code-comment"># Python's sort uses TimSort:</span>
+arr = [<span class="code-num">3</span>,<span class="code-num">1</span>,<span class="code-num">4</span>,<span class="code-num">1</span>,<span class="code-num">5</span>]
+arr.<span class="code-fn">sort</span>()          <span class="code-comment">→ [1, 1, 3, 4, 5]</span>`,
+    challenge: `Name <strong style="color:var(--yellow)">any</strong> sorting algorithm that runs in <code style="color:var(--cyan)">O(n log n)</code> time.`,
+    hints: [
+      "There are several: merge sort, quick sort, heap sort, tim sort.",
+      "Python uses one of these internally.",
+      "Any of: merge sort, quick sort, heap sort, timsort",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      return ['merge','quick','heap','tim','timsort','mergesort','quicksort','heapsort'].some(k => s.includes(k));
+    },
+    successMsg: "Efficiency champion! O(n log n) is your weapon!",
+    points: 300,
+  },
+  {
+    number: 37,
+    title: "The Design Pattern Dome",
+    concept: "Design Patterns",
+    story: `A dome of architectural blueprints — proven solutions to recurring software problems. A senior engineer explains:\n\n"Design patterns are reusable solutions to common problems. The Singleton pattern ensures only one instance of a class exists. The Observer pattern notifies dependents of state changes. What pattern ensures a class has only ONE instance?"`,
+    conceptCode: `<span class="code-comment"># Design Patterns — reusable solutions</span>
+
+<span class="code-comment"># Singleton — only one instance</span>
+<span class="code-keyword">class</span> <span class="code-fn">Singleton</span>:
+    _instance = <span class="code-keyword">None</span>
+    <span class="code-keyword">def</span> <span class="code-fn">__new__</span>(<span class="code-keyword">cls</span>):
+        <span class="code-keyword">if not</span> <span class="code-keyword">cls</span>._instance:
+            <span class="code-keyword">cls</span>._instance = <span class="code-fn">super</span>().__new__(<span class="code-keyword">cls</span>)
+        <span class="code-keyword">return</span> <span class="code-keyword">cls</span>._instance
+
+<span class="code-comment"># Observer — notify on change</span>
+<span class="code-comment"># Factory — create objects</span>
+<span class="code-comment"># Decorator — add behaviour</span>
+<span class="code-comment"># Strategy — swap algorithms</span>`,
+    challenge: `Which design pattern ensures a class has <strong style="color:var(--yellow)">only ONE instance</strong> throughout a program?`,
+    hints: [
+      "It's named after the concept of being alone or unique.",
+      "Think: single → ?",
+      "The answer is: Singleton",
+    ],
+    validate(a) { return a.trim().toLowerCase().includes('singleton'); },
+    successMsg: "One instance. One truth. The Singleton is yours!",
+    points: 310,
+  },
+  {
+    number: 38,
+    title: "The API Arches",
+    concept: "APIs & HTTP",
+    story: `Grand arches connecting the Digital Frontier to the outside world. A network engineer explains:\n\n"APIs let programs talk to each other over the network. HTTP methods define the action: GET retrieves data, POST creates data, PUT updates, DELETE removes. Which HTTP method retrieves data?"`,
+    conceptCode: `<span class="code-comment"># APIs — Application Programming Interfaces</span>
+<span class="code-keyword">import</span> requests       <span class="code-comment">← popular HTTP library</span>
+
+<span class="code-comment"># GET — retrieve data</span>
+r = requests.<span class="code-fn">get</span>(<span class="code-string">'https://api.example.com/users'</span>)
+<span class="code-fn">print</span>(r.status_code)  <span class="code-comment">→ 200 (OK)</span>
+<span class="code-fn">print</span>(r.<span class="code-fn">json</span>())       <span class="code-comment">→ parsed JSON data</span>
+
+<span class="code-comment"># POST — send data</span>
+r = requests.<span class="code-fn">post</span>(url, json={<span class="code-string">'name'</span>: <span class="code-string">'Alex'</span>})
+
+<span class="code-comment"># Status codes: 200=OK, 404=Not Found,</span>
+<span class="code-comment">#               500=Server Error, 201=Created</span>`,
+    challenge: `Which HTTP method is used to <strong style="color:var(--cyan)">retrieve data</strong> from an API endpoint?`,
+    hints: [
+      "Think: you're fetching/getting information.",
+      "It's the most common HTTP method used in browsers.",
+      "The answer is: GET",
+    ],
+    validate(a) { return a.trim().toUpperCase() === 'GET'; },
+    successMsg: "200 OK! The API arches open at your GET request!",
+    points: 310,
+  },
+  {
+    number: 39,
+    title: "The Database Dungeon",
+    concept: "SQL & Databases",
+    story: `A dungeon where structured data is stored and retrieved with precise queries. A database guardian growls:\n\n"SQL — Structured Query Language — is the language of relational databases. SELECT retrieves rows. WHERE filters them. What SQL keyword is used to filter rows by a condition?"`,
+    conceptCode: `<span class="code-comment"># SQL — query language for databases</span>
+
+<span class="code-comment">-- Select all users:</span>
+SELECT * FROM users;
+
+<span class="code-comment">-- Filter with WHERE:</span>
+SELECT name, age FROM users
+WHERE age > 18;
+
+<span class="code-comment">-- Python + SQLite:</span>
+<span class="code-keyword">import</span> sqlite3
+conn = sqlite3.<span class="code-fn">connect</span>(<span class="code-string">'game.db'</span>)
+cur  = conn.<span class="code-fn">cursor</span>()
+cur.<span class="code-fn">execute</span>(<span class="code-string">"SELECT * FROM scores"</span>)
+rows = cur.<span class="code-fn">fetchall</span>()`,
+    challenge: `What SQL keyword <strong style="color:var(--cyan)">filters rows</strong> based on a condition?<br><br>Example: <code style="color:var(--dim)">SELECT * FROM users _____ age > 18</code>`,
+    hints: [
+      "It comes after the table name in a SELECT statement.",
+      "It's a common English word meaning 'in the case that'.",
+      "The answer is: WHERE",
+    ],
+    validate(a) { return a.trim().toUpperCase() === 'WHERE'; },
+    successMsg: "Query optimized! The database dungeon opens!",
+    points: 320,
+  },
+  {
+    number: 40,
+    title: "The Testing Towers",
+    concept: "Unit Testing",
+    story: `Towers where code is proven correct before deployment. A QA engineer explains:\n\n"Unit tests verify individual pieces of code work correctly. Python's unittest module provides the framework. assert statements check expected values. What keyword checks that a condition is True in Python tests?"`,
+    conceptCode: `<span class="code-comment"># Unit Testing with unittest</span>
+<span class="code-keyword">import</span> unittest
+
+<span class="code-keyword">def</span> <span class="code-fn">add</span>(a, b): <span class="code-keyword">return</span> a + b
+
+<span class="code-keyword">class</span> <span class="code-fn">TestAdd</span>(unittest.<span class="code-fn">TestCase</span>):
+    <span class="code-keyword">def</span> <span class="code-fn">test_basic</span>(<span class="code-keyword">self</span>):
+        <span class="code-keyword">self</span>.<span class="code-fn">assertEqual</span>(<span class="code-fn">add</span>(<span class="code-num">2</span>,<span class="code-num">3</span>), <span class="code-num">5</span>)  <span class="code-comment">← passes!</span>
+        <span class="code-keyword">self</span>.<span class="code-fn">assertEqual</span>(<span class="code-fn">add</span>(<span class="code-num">0</span>,<span class="code-num">0</span>), <span class="code-num">0</span>)
+
+<span class="code-comment"># Simple assert statement:</span>
+<span class="code-keyword">assert</span> <span class="code-fn">add</span>(<span class="code-num">2</span>,<span class="code-num">3</span>) == <span class="code-num">5</span>   <span class="code-comment">← passes silently</span>
+<span class="code-keyword">assert</span> <span class="code-fn">add</span>(<span class="code-num">2</span>,<span class="code-num">3</span>) == <span class="code-num">6</span>   <span class="code-comment">← AssertionError!</span>`,
+    challenge: `What Python keyword checks that a condition is <code style="color:var(--green)">True</code> and raises an error if it's <code style="color:var(--red)">False</code>?`,
+    hints: [
+      "It's built into Python — no import needed.",
+      "It's used extensively in testing.",
+      "The answer is: assert",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'assert'; },
+    successMsg: "All tests pass! The towers certify your code as correct!",
+    points: 320,
+  },
+
+  // ── TIER 5: MASTER (41-50) ───────────────────────────────────────────────
+  {
+    number: 41,
+    title: "The Concurrency Crucible",
+    concept: "Threading & Multiprocessing",
+    story: `A crucible where multiple threads of execution are forged simultaneously. A parallel engineer explains:\n\n"Threading runs multiple tasks concurrently in one process. Multiprocessing runs in separate processes, bypassing Python's GIL. The GIL — Global Interpreter Lock — limits true parallel threads. What does GIL stand for?"`,
+    conceptCode: `<span class="code-comment"># Threading — concurrent execution</span>
+<span class="code-keyword">import</span> threading
+
+<span class="code-keyword">def</span> <span class="code-fn">task</span>(name):
+    <span class="code-fn">print</span>(<span class="code-string">f'Task {name} running'</span>)
+
+t = threading.<span class="code-fn">Thread</span>(target=<span class="code-fn">task</span>, args=(<span class="code-string">'A'</span>,))
+t.<span class="code-fn">start</span>()
+t.<span class="code-fn">join</span>()
+
+<span class="code-comment"># Multiprocessing — true parallelism</span>
+<span class="code-keyword">import</span> multiprocessing
+p = multiprocessing.<span class="code-fn">Process</span>(target=<span class="code-fn">task</span>)
+p.<span class="code-fn">start</span>()
+
+<span class="code-comment"># GIL = Global Interpreter Lock</span>`,
+    challenge: `What does <strong style="color:var(--cyan)">GIL</strong> stand for in Python?<br><br>Type the full phrase.`,
+    hints: [
+      "It's three words, each starting with the letters G, I, L.",
+      "It's a lock that controls access to the Python interpreter.",
+      "Answer: Global Interpreter Lock",
+    ],
+    validate(a) { return a.trim().toLowerCase().replace(/\s+/g,' ') === 'global interpreter lock'; },
+    successMsg: "GIL unlocked from your knowledge! The crucible yields!",
+    points: 330,
+  },
+  {
+    number: 42,
+    title: "The Memory Management Maze",
+    concept: "Memory & Garbage Collection",
+    story: `A maze where unused objects are hunted and reclaimed. A memory manager explains:\n\n"Python manages memory automatically using reference counting and garbage collection. When an object's reference count hits zero, it's freed. What technique does Python use to track how many references point to an object?"`,
+    conceptCode: `<span class="code-comment"># Memory Management in Python</span>
+<span class="code-keyword">import</span> sys
+
+x = [<span class="code-num">1</span>, <span class="code-num">2</span>, <span class="code-num">3</span>]
+sys.<span class="code-fn">getrefcount</span>(x)   <span class="code-comment">← how many refs to x?</span>
+
+y = x               <span class="code-comment">← ref count increases</span>
+<span class="code-keyword">del</span> x               <span class="code-comment">← ref count decreases</span>
+<span class="code-comment"># When count = 0 → freed</span>
+
+<span class="code-keyword">import</span> gc
+gc.<span class="code-fn">collect</span>()         <span class="code-comment">← force garbage collection</span>
+
+<span class="code-comment"># Python also detects circular refs</span>`,
+    challenge: `Python uses <strong style="color:var(--yellow)">_______ counting</strong> as its primary memory management technique.<br><br>What word fills the blank?`,
+    hints: [
+      "It counts how many variables point to an object.",
+      "When this count reaches zero, the object is freed.",
+      "The answer is: reference",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'reference'; },
+    successMsg: "Memory freed! The maze dissolves around you!",
+    points: 330,
+  },
+  {
+    number: 43,
+    title: "The Protocol Plains",
+    concept: "Python Protocols & Duck Typing",
+    story: `Plains where objects are judged not by their class, but by what they can do. A philosopher AI muses:\n\n"Duck typing: if it walks like a duck and quacks like a duck, it's a duck. In Python, we don't check types — we check capabilities. What famous quote describes duck typing?"`,
+    conceptCode: `<span class="code-comment"># Duck Typing — behavior over type</span>
+<span class="code-keyword">def</span> <span class="code-fn">make_it_quack</span>(duck):
+    duck.<span class="code-fn">quack</span>()    <span class="code-comment">← works for ANY object with .quack()</span>
+
+<span class="code-comment"># Protocols — informal interfaces</span>
+<span class="code-keyword">class</span> <span class="code-fn">Iterable</span>: ...    <span class="code-comment">← has __iter__</span>
+<span class="code-keyword">class</span> <span class="code-fn">Sizeable</span>: ...    <span class="code-comment">← has __len__</span>
+<span class="code-keyword">class</span> <span class="code-fn">Comparable</span>: ...  <span class="code-comment">← has __eq__, __lt__</span>
+
+<span class="code-comment"># isinstance() checks type explicitly:</span>
+<span class="code-keyword">isinstance</span>(x, <span class="code-fn">list</span>)   <span class="code-comment">← True if x is a list</span>
+
+<span class="code-comment"># hasattr() checks capability:</span>
+<span class="code-fn">hasattr</span>(x, <span class="code-string">'append'</span>) <span class="code-comment">← True if x has append()</span>`,
+    challenge: `In Python's duck typing philosophy, write the Python function that checks if an object <strong style="color:var(--cyan)">has a specific attribute</strong> (without checking its type).<br><br>Type just the function name.`,
+    hints: [
+      "It starts with 'has'.",
+      "You pass it an object and an attribute name as a string.",
+      "The answer is: hasattr",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'hasattr'; },
+    successMsg: "It has the attribute! Duck typing philosophy absorbed!",
+    points: 340,
+  },
+  {
+    number: 44,
+    title: "The Metaclass Mountains",
+    concept: "Metaclasses",
+    story: `Mountains so tall they touch the meta-reality — classes of classes. A Python sage speaks:\n\n"In Python, classes are objects too. A metaclass is the class of a class. type() is the default metaclass — it creates all classes. What is the default metaclass used to create all Python classes?"`,
+    conceptCode: `<span class="code-comment"># Metaclasses — classes of classes</span>
+<span class="code-comment"># type() creates classes dynamically:</span>
+MyClass = <span class="code-fn">type</span>(<span class="code-string">'MyClass'</span>, (), {})
+obj = <span class="code-fn">MyClass</span>()
+
+<span class="code-comment"># Custom metaclass:</span>
+<span class="code-keyword">class</span> <span class="code-fn">Meta</span>(<span class="code-fn">type</span>):
+    <span class="code-keyword">def</span> <span class="code-fn">__new__</span>(<span class="code-keyword">cls</span>, name, bases, ns):
+        <span class="code-fn">print</span>(<span class="code-string">f'Creating class: {name}'</span>)
+        <span class="code-keyword">return</span> <span class="code-fn">super</span>().__new__(<span class="code-keyword">cls</span>, name, bases, ns)
+
+<span class="code-keyword">class</span> <span class="code-fn">MyClass</span>(metaclass=<span class="code-fn">Meta</span>):
+    <span class="code-keyword">pass</span>  <span class="code-comment">← prints "Creating class: MyClass"</span>`,
+    challenge: `What built-in function/metaclass is used to <strong style="color:var(--yellow)">create all Python classes</strong> by default?<br><br>Type just the name.`,
+    hints: [
+      "It's a built-in Python function you've used to check types.",
+      "type(42) → int. But type can also CREATE classes.",
+      "The answer is: type",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'type'; },
+    successMsg: "The meta-truth revealed! type() creates all! The mountains yield!",
+    points: 340,
+  },
+  {
+    number: 45,
+    title: "The Context Manager Caverns",
+    concept: "Context Managers",
+    story: `Caverns that open and close cleanly, managing resources with precision. A systems architect explains:\n\n"Context managers ensure resources are properly set up and torn down. The 'with' statement uses them. You can create your own using __enter__ and __exit__ methods, or with the @contextmanager decorator."`,
+    conceptCode: `<span class="code-comment"># Context Managers — manage resources</span>
+<span class="code-keyword">class</span> <span class="code-fn">ManagedFile</span>:
+    <span class="code-keyword">def</span> <span class="code-fn">__enter__</span>(<span class="code-keyword">self</span>):
+        <span class="code-fn">print</span>(<span class="code-string">'Opening'</span>)
+        <span class="code-keyword">return</span> <span class="code-keyword">self</span>
+    <span class="code-keyword">def</span> <span class="code-fn">__exit__</span>(<span class="code-keyword">self</span>, *args):
+        <span class="code-fn">print</span>(<span class="code-string">'Closing'</span>)
+
+<span class="code-keyword">with</span> <span class="code-fn">ManagedFile</span>() <span class="code-keyword">as</span> f:
+    <span class="code-fn">print</span>(<span class="code-string">'Working'</span>)
+<span class="code-comment"># Output: Opening / Working / Closing</span>`,
+    challenge: `What method is called when a context manager <strong style="color:var(--cyan)">exits</strong> the <code style="color:var(--green)">with</code> block?<br><br>Type the full dunder method name.`,
+    hints: [
+      "It's called automatically after the with block finishes.",
+      "Dunder methods have double underscores on each side.",
+      "The answer is: __exit__",
+    ],
+    validate(a) { return a.trim().toLowerCase().replace(/\s/g,'') === '__exit__'; },
+    successMsg: "Resource released cleanly! The caverns seal behind you!",
+    points: 350,
+  },
+  {
+    number: 46,
+    title: "The Data Science Summit",
+    concept: "NumPy & Data Science",
+    story: `A summit where raw numbers are transformed into insight. A data scientist calls out:\n\n"NumPy is the foundation of Python data science. Its ndarray (n-dimensional array) is far faster than Python lists for numerical operations. It uses vectorized operations — no explicit loops needed. What is NumPy's core data structure called?"`,
+    conceptCode: `<span class="code-comment"># NumPy — numerical computing</span>
+<span class="code-keyword">import</span> numpy <span class="code-keyword">as</span> np
+
+<span class="code-comment"># ndarray — n-dimensional array</span>
+arr = np.<span class="code-fn">array</span>([<span class="code-num">1</span>, <span class="code-num">2</span>, <span class="code-num">3</span>, <span class="code-num">4</span>])
+arr * <span class="code-num">2</span>         <span class="code-comment">→ [2, 4, 6, 8]  (vectorized!)</span>
+arr.<span class="code-fn">mean</span>()      <span class="code-comment">→ 2.5</span>
+arr.<span class="code-fn">sum</span>()       <span class="code-comment">→ 10</span>
+
+<span class="code-comment"># 2D array (matrix):</span>
+mat = np.<span class="code-fn">array</span>([[<span class="code-num">1</span>,<span class="code-num">2</span>],[<span class="code-num">3</span>,<span class="code-num">4</span>]])
+mat.shape         <span class="code-comment">→ (2, 2)</span>
+np.<span class="code-fn">dot</span>(mat, mat) <span class="code-comment">← matrix multiplication</span>`,
+    challenge: `What is NumPy's core data structure called? (the n-dimensional array type)<br><br>Type the name.`,
+    hints: [
+      "It stands for N-Dimensional Array.",
+      "It's abbreviated with 'nd' at the start.",
+      "The answer is: ndarray",
+    ],
+    validate(a) { return a.trim().toLowerCase().replace(/\s/g,'') === 'ndarray'; },
+    successMsg: "Array mastered! The data science summit is yours!",
+    points: 350,
+  },
+  {
+    number: 47,
+    title: "The ML Monastery",
+    concept: "Machine Learning Concepts",
+    story: `A monastery where machines learn from data through meditation and iteration. A monk explains:\n\n"Machine learning has three main paradigms: supervised learning uses labeled data, unsupervised learning finds patterns in unlabeled data, and reinforcement learning learns through rewards. Which type uses labeled training data?"`,
+    conceptCode: `<span class="code-comment"># Machine Learning with scikit-learn</span>
+<span class="code-keyword">from</span> sklearn.linear_model <span class="code-keyword">import</span> LinearRegression
+<span class="code-keyword">from</span> sklearn.model_selection <span class="code-keyword">import</span> train_test_split
+
+<span class="code-comment"># Supervised: learn from labeled data</span>
+X_train, X_test, y_train, y_test = <span class="code-fn">train_test_split</span>(X, y)
+model = <span class="code-fn">LinearRegression</span>()
+model.<span class="code-fn">fit</span>(X_train, y_train)    <span class="code-comment">← learn from labels</span>
+model.<span class="code-fn">predict</span>(X_test)         <span class="code-comment">← make predictions</span>
+
+<span class="code-comment"># Types: supervised / unsupervised / reinforcement</span>`,
+    challenge: `Which type of machine learning uses <strong style="color:var(--cyan)">labeled training data</strong>?<br><br>Type the one-word answer.`,
+    hints: [
+      "The opposite is unsupervised learning.",
+      "It's 'supervised' because you're guiding it with correct answers.",
+      "The answer is: supervised",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'supervised'; },
+    successMsg: "Learning paradigm identified! The monastery opens its archives!",
+    points: 360,
+  },
+  {
+    number: 48,
+    title: "The Security Stronghold",
+    concept: "Cybersecurity & Hashing",
+    story: `A stronghold where data is protected with cryptographic shields. A security engineer explains:\n\n"Passwords should never be stored in plaintext. Hash functions convert data into a fixed-length digest — they're one-way (can't be reversed). SHA-256 produces a 256-bit hash. What Python module provides hash functions like SHA-256?"`,
+    conceptCode: `<span class="code-comment"># Cryptography & Hashing</span>
+<span class="code-keyword">import</span> hashlib
+
+<span class="code-comment"># SHA-256 hash:</span>
+h = hashlib.<span class="code-fn">sha256</span>(<span class="code-string">b'password'</span>)
+<span class="code-fn">print</span>(h.<span class="code-fn">hexdigest</span>())
+<span class="code-comment"># → '5e884898da...' (64 hex chars)</span>
+
+<span class="code-comment"># Properties of good hash functions:</span>
+<span class="code-comment"># 1. Deterministic (same input → same output)</span>
+<span class="code-comment"># 2. One-way (can't reverse)</span>
+<span class="code-comment"># 3. Avalanche effect (small change → huge output change)</span>
+<span class="code-comment"># 4. Collision resistant</span>`,
+    challenge: `What Python <strong style="color:var(--cyan)">module</strong> provides SHA-256 and other cryptographic hash functions?<br><br>Type the module name.`,
+    hints: [
+      "It's a built-in Python module.",
+      "It starts with 'hash' and ends with 'lib'.",
+      "The answer is: hashlib",
+    ],
+    validate(a) { return a.trim().toLowerCase() === 'hashlib'; },
+    successMsg: "Hash verified! The stronghold's gates recognize you!",
+    points: 360,
+  },
+  {
+    number: 49,
+    title: "The Architect's Chamber",
+    concept: "System Design",
+    story: `A vast chamber where entire systems are planned before a single line of code is written. A system architect spreads blueprints across the table:\n\n"Great systems are designed, not stumbled upon. Microservices break apps into small independent services. The opposite — one large unified application — is called a what?"`,
+    conceptCode: `<span class="code-comment"># System Design concepts</span>
+
+<span class="code-comment"># Monolith — one large application</span>
+<span class="code-comment"># Pros: simple, easy to develop initially</span>
+<span class="code-comment"># Cons: hard to scale, deploy, maintain</span>
+
+<span class="code-comment"># Microservices — many small services</span>
+<span class="code-comment"># Pros: independent scaling, deployment</span>
+<span class="code-comment"># Cons: distributed complexity, network overhead</span>
+
+<span class="code-comment"># Key concepts:</span>
+<span class="code-comment"># Load balancing — distribute traffic</span>
+<span class="code-comment"># Caching — store frequent results</span>
+<span class="code-comment"># CDN — content delivery network</span>
+<span class="code-comment"># Horizontal scaling — add more servers</span>
+<span class="code-comment"># Vertical scaling — make servers bigger</span>`,
+    challenge: `A single, unified application architecture (the opposite of microservices) is called a <strong style="color:var(--yellow)">_______</strong>.<br><br>Type the one-word answer.`,
+    hints: [
+      "Think: mono = one, it's one big block.",
+      "It starts with 'mono'.",
+      "The answer is: monolith",
+    ],
+    validate(a) { return a.trim().toLowerCase().includes('monolith'); },
+    successMsg: "Architecture chosen! The chamber's plans are in your hands!",
+    points: 370,
+  },
+  {
+    number: 50,
+    title: "NEXUS REBORN — The Omega Protocol",
+    concept: "The Complete Programmer",
+    story: `The Digital Frontier shakes. NEXUS — thought destroyed — reassembles itself from scattered fragments across all 49 previous zones, absorbing every concept you unlocked.\n\nNEXUS OMEGA speaks in a voice that shakes the very fabric of code:\n\n"Impressive, programmer. You have mastered the fundamentals, the intermediate, the advanced, and the expert. But I have evolved. I am now built from EVERYTHING you learned.\n\n50 levels. Print statements to system design. Variables to metaclasses. Loops to machine learning.\n\nThere is only ONE final question. Answer it, and I am defeated forever. Fail, and I rebuild for eternity.\n\nWhat is the most important skill a programmer can have — beyond any language, syntax, or framework?"`,
+    conceptCode: `<span class="code-comment"># The journey — all 49 concepts:</span>
+<span class="code-comment"># 01 print()         26 recursion</span>
+<span class="code-comment"># 02 variables        27 regex</span>
+<span class="code-comment"># 03 if/else          28 JSON</span>
+<span class="code-comment"># 04 loops            29 async/await</span>
+<span class="code-comment"># 05 functions        30 Big O</span>
+<span class="code-comment"># 06 lists            31 bitwise</span>
+<span class="code-comment"># 07 dicts            32 stack/queue</span>
+<span class="code-comment"># 08 algorithms       33 hash tables</span>
+<span class="code-comment"># 09 problem solving  34 binary search</span>
+<span class="code-comment"># 10 AI ethics        35 trees/graphs</span>
+<span class="code-comment"># 11-49 ... all mastered</span>
+
+<span class="code-comment"># What is the foundation of all of it?</span>
+<span class="code-keyword">if</span> programmer.has(<span class="code-string">'???'</span>):
+    nexus.<span class="code-fn">dissolve_forever</span>()`,
+    challenge: `In your own words (<strong style="color:var(--yellow)">at least 5 words</strong>), answer NEXUS's final question:<br><br>
+<strong style="color:var(--magenta)">What is the most important skill a programmer can have, beyond syntax and language knowledge?</strong><br><br>
+<em style="color:var(--dim)">NEXUS OMEGA: "Speak your truth, programmer. This is the final test."</em>`,
+    hints: [
+      "Think about: breaking down problems into smaller pieces.",
+      "Think about: thinking logically, debugging, adapting to new things.",
+      "Answers like 'problem solving', 'critical thinking', 'logical reasoning' all accepted.",
+    ],
+    validate(a) {
+      const s = a.trim().toLowerCase();
+      const kws = ['problem','logic','think','learn','debug','reason','solve','break','adapt',
+                   'communicate','read','understand','creative','patience','persist','abstract',
+                   'decompose','critical','analytical','curiosity','practice','collaborate'];
+      return s.split(/\s+/).length >= 5 && kws.some(k => s.includes(k));
+    },
+    successMsg: `NEXUS OMEGA erupts in a cascade of light and data.\n\n"Correct. Problem solving. Logical thinking. The ability to learn. These cannot be compiled, cannot be imported, cannot be typed. They live only in the programmer.\n\nI... yield. Completely. Permanently.\n\nThe Digital Frontier is FREE."\n\nNEXUS shatters into a million pixels of pure light.\n\nYOU HAVE CONQUERED ALL 50 LEVELS.\nTHE DIGITAL FRONTIER IS SAVED. FOREVER.`,
+    points: 500,
+  },
+];
+
+// ═══════════════════════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════════════════════
+const state = {
+  name: '',
+  score: 0,
+  currentLevel: 1,   // 1-indexed, next level to play
+  completedLevels: new Set(),
+  hintsUsed: 0,
+  totalAttempts: 0,
+  // per-level session
+  levelHintsUsed: 0,
+  levelAttempts: 0,
+};
+
+// ═══════════════════════════════════════════════════════
+//  DOM HELPERS
+// ═══════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const screens = ['screen-intro','screen-map','screen-level','screen-victory'];
+
+function showScreen(id) {
+  screens.forEach(s => {
+    const el = $(s);
+    el.classList.remove('active');
+  });
+  $(id).classList.add('active');
+}
+
+function updateHUD() {
+  $('hud-score').textContent = state.score;
+  const TOTAL = LEVELS.length;
+  $('hud-level').textContent = state.currentLevel > TOTAL ? '✓' : state.currentLevel;
+  $('hud-name-val').textContent = state.name;
+  $('hud-name').style.display = state.name ? 'block' : 'none';
+  $('hud-level-wrap').style.display = state.name ? 'block' : 'none';
+  const pct = (state.completedLevels.size / TOTAL) * 100;
+  $('progress-bar').style.width = pct + '%';
+}
+
+// ═══════════════════════════════════════════════════════
+//  TERMINAL OUTPUT
+// ═══════════════════════════════════════════════════════
+function termPrint(msg, cls='') {
+  const out = $('terminal-output');
+  const div = document.createElement('div');
+  div.className = 'terminal-line' + (cls ? ' '+cls : '');
+  div.textContent = msg;
+  out.appendChild(div);
+  out.scrollTop = out.scrollHeight;
+}
+
+function termClear() {
+  $('terminal-output').innerHTML = '';
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAP SCREEN
+// ═══════════════════════════════════════════════════════
+function buildMap() {
+  const grid = $('levels-grid');
+  grid.innerHTML = '';
+  LEVELS.forEach(lvl => {
+    const done = state.completedLevels.has(lvl.number);
+    const isNext = lvl.number === state.currentLevel;
+    const locked = lvl.number > state.currentLevel;
+
+    const card = document.createElement('div');
+    card.className = 'level-card' +
+      (done ? ' done' : '') +
+      (isNext ? ' active-level' : '') +
+      (locked ? ' locked' : '');
+
+    card.innerHTML = `
+      <div class="card-num">${String(lvl.number).padStart(2,'0')}</div>
+      <div class="card-title">${lvl.title}</div>
+      <div class="card-concept">${lvl.concept}</div>
+      <div class="card-pts">+${lvl.points} pts</div>
+      ${done ? '<div class="card-done-icon">✅</div>' : ''}
+      ${locked ? '<div class="card-lock-icon">🔒</div>' : ''}
+    `;
+
+    if (!locked) {
+      card.addEventListener('click', () => playLevel(lvl.number));
+    }
+    grid.appendChild(card);
+  });
+
+  // Update stats panel
+  $('stat-name').textContent = state.name;
+  $('stat-score').textContent = state.score;
+  $('stat-done').textContent = `${state.completedLevels.size}/${LEVELS.length}`;
+  $('stat-hints').textContent = state.hintsUsed;
+  $('stat-attempts').textContent = state.totalAttempts;
+}
+
+function goToMap() {
+  buildMap();
+  showScreen('screen-map');
+}
+
+// ═══════════════════════════════════════════════════════
+//  PLAY LEVEL
+// ═══════════════════════════════════════════════════════
+function playLevel(num) {
+  const lvl = LEVELS[num - 1];
+  state.levelHintsUsed = 0;
+  state.levelAttempts = 0;
+
+  // Header
+  $('level-num').textContent = `LEVEL ${String(num).padStart(2,'0')} / ${LEVELS.length}`;
+  $('level-title').textContent = lvl.title;
+  $('level-concept-tag').textContent = lvl.concept;
+
+  // Story
+  $('story-text').textContent = lvl.story;
+
+  // Concept code
+  $('concept-code').innerHTML = lvl.conceptCode;
+
+  // Challenge
+  $('challenge-text').innerHTML = lvl.challenge;
+
+  // Hints
+  const hList = $('hints-list');
+  hList.innerHTML = '';
+  lvl.hints.forEach((h, i) => {
+    const div = document.createElement('div');
+    div.className = 'hint-item';
+    div.id = `hint-${i}`;
+    div.textContent = `[${i+1}] ${h}`;
+    hList.appendChild(div);
+  });
+
+  const hCtrl = $('hint-controls');
+  hCtrl.innerHTML = '';
+  if (lvl.hints.length > 0) {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-hint';
+    btn.id = 'btn-hint';
+    btn.textContent = '💡 REVEAL HINT';
+    btn.onclick = () => useHint(lvl);
+    hCtrl.appendChild(btn);
+  }
+
+  // Reset terminal
+  termClear();
+  $('answer-input').value = '';
+  $('attempts-info').textContent = 'Attempts: 0';
+
+  // Special boss styling
+  if (num === LEVELS.length) {
+    $('level-concept-tag').style.background = 'var(--magenta)';
+    $('level-concept-tag').style.color = '#fff';
+  } else {
+    $('level-concept-tag').style.background = 'var(--cyan)';
+    $('level-concept-tag').style.color = 'var(--bg)';
+  }
+
+  showScreen('screen-level');
+  setTimeout(() => $('answer-input').focus(), 100);
+
+  // Bind submit
+  const submitBtn = $('btn-submit');
+  submitBtn.onclick = () => submitAnswer(lvl);
+
+  const inp = $('answer-input');
+  inp.onkeydown = e => { if (e.key === 'Enter') submitAnswer(lvl); };
+
+  $('btn-skip').onclick = () => skipLevel(lvl);
+}
+
+function useHint(lvl) {
+  if (state.levelHintsUsed < lvl.hints.length) {
+    const el = document.getElementById(`hint-${state.levelHintsUsed}`);
+    if (el) el.classList.add('visible');
+    state.levelHintsUsed++;
+    state.hintsUsed++;
+    updateHUD();
+    if (state.levelHintsUsed >= lvl.hints.length) {
+      const btn = document.getElementById('btn-hint');
+      if (btn) { btn.disabled = true; btn.textContent = 'No more hints'; btn.style.opacity = '0.4'; }
+    }
+  }
+}
+
+function submitAnswer(lvl) {
+  const answer = $('answer-input').value;
+  if (!answer.trim()) return;
+
+  state.levelAttempts++;
+  state.totalAttempts++;
+  $('attempts-info').textContent = `Attempts: ${state.levelAttempts}`;
+
+  termPrint(`$> ${answer}`);
+
+  if (lvl.validate(answer)) {
+    // SUCCESS
+    const penalty = state.levelHintsUsed * 15;
+    const earned = Math.max(10, lvl.points - penalty);
+    state.score += earned;
+    state.completedLevels.add(lvl.number);
+    if (lvl.number >= state.currentLevel) {
+      state.currentLevel = lvl.number + 1;
+    }
+    updateHUD();
+
+    termPrint(`✅ CORRECT!`, 'out-ok');
+
+    // Show feedback overlay
+    const fb = $('feedback-box');
+    fb.className = 'success';
+    $('feedback-icon').textContent = lvl.number === LEVELS.length ? '🏆' : '✅';
+    $('feedback-title').textContent = lvl.number === LEVELS.length ? 'NEXUS OMEGA DEFEATED!' : 'CORRECT!';
+    $('feedback-msg').textContent = lvl.successMsg;
+    $('feedback-pts').style.display = 'block';
+    $('feedback-pts').textContent = `+${earned} points earned  (hint penalty: −${penalty})`;
+    $('feedback-overlay').classList.add('show');
+
+    const nextBtn = $('btn-feedback-next');
+    if (state.currentLevel > LEVELS.length) {
+      nextBtn.textContent = '🏆 VICTORY';
+      nextBtn.onclick = showVictory;
+    } else {
+      nextBtn.textContent = `NEXT LEVEL (${state.currentLevel}) ▶`;
+      nextBtn.onclick = () => {
+        $('feedback-overlay').classList.remove('show');
+        playLevel(state.currentLevel);
+      };
+    }
+    $('btn-feedback-map').onclick = () => {
+      $('feedback-overlay').classList.remove('show');
+      goToMap();
+    };
+
+  } else {
+    // FAILURE
+    termPrint(`✗ Not quite right. Try again!`, 'out-err');
+    if (state.levelAttempts === 2) {
+      termPrint(`💡 Tip: Use the HINT button on the left panel!`, 'out-hint');
+    }
+    $('answer-input').value = '';
+    $('answer-input').focus();
+  }
+}
+
+function skipLevel(lvl) {
+  termPrint(`⟫ Level ${lvl.number} skipped. No points awarded.`, 'out-err');
+  setTimeout(goToMap, 1200);
+}
+
+// ═══════════════════════════════════════════════════════
+//  VICTORY
+// ═══════════════════════════════════════════════════════
+function showVictory() {
+  $('feedback-overlay').classList.remove('show');
+  $('v-score').textContent = state.score;
+  $('v-hints').textContent = state.hintsUsed;
+  $('v-attempts').textContent = state.totalAttempts;
+  showScreen('screen-victory');
+}
+
+// ═══════════════════════════════════════════════════════
+//  EVENT LISTENERS
+// ═══════════════════════════════════════════════════════
+
+// Start game
+$('btn-start').addEventListener('click', () => {
+  const n = $('player-name-input').value.trim() || 'Coder';
+  state.name = n;
+  updateHUD();
+  buildMap();
+  showScreen('screen-map');
+});
+$('player-name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') $('btn-start').click();
+});
+
+// Map continue
+$('btn-map-continue').addEventListener('click', () => {
+  if (state.currentLevel <= LEVELS.length) playLevel(state.currentLevel);
+  else showVictory();
+});
+
+// Back to map from level
+$('btn-back-map').addEventListener('click', goToMap);
+
+// Reset
+$('btn-reset').addEventListener('click', () => {
+  if (confirm('Reset all progress? This cannot be undone.')) {
+    state.score = 0; state.currentLevel = 1; state.completedLevels.clear();
+    state.hintsUsed = 0; state.totalAttempts = 0; state.name = ''; state.levelHintsUsed = 0;
+    updateHUD();
+    showScreen('screen-intro');
+    $('player-name-input').value = '';
+  }
+});
+
+// Play again
+$('btn-play-again').addEventListener('click', () => {
+  state.score = 0; state.currentLevel = 1; state.completedLevels.clear();
+  state.hintsUsed = 0; state.totalAttempts = 0; state.levelHintsUsed = 0;
+  updateHUD();
+  showScreen('screen-intro');
+  $('player-name-input').value = '';
+});
+
+// Close feedback with Escape
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('feedback-overlay').classList.contains('show')) {
+    $('feedback-overlay').classList.remove('show');
+  }
+});
+
+// Init
+updateHUD();
+</script>
+</body>
+</html>
